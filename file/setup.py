@@ -16,7 +16,7 @@ setup(
        "Topic :: Internet :: WWW/HTTP",
        "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
    ],
-   python_requires='>=3.6',
+   python_requires='>=3.0',
    use_scm_version=True,
    setup_requires=['setuptools_scm'],
 )
