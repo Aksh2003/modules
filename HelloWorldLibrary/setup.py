@@ -8,15 +8,7 @@ setup(
    include_package_data=True,
    # if any dependencies we want to install then
     #install_requires=["some library>=version"],
-   classifiers=[
-       "Environment :: Web Environment",
-       "Intended Audience :: Developers",
-       "Operating System :: OS Independent"
-       "Programming Language :: Python",
-       "Programming Language :: Python :: 3.6",
-       "Topic :: Internet :: WWW/HTTP",
-       "Topic :: Internet :: WWW/HTTP :: Dynamic Content"
-   ],
+   classifiers=[],
    python_requires='>=3.0',
    use_scm_version=True,
    setup_requires=['setuptools_scm'],
