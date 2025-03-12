@@ -2,6 +2,7 @@ from setuptools import setup, find_packages
 
 setup(
    name="file",
+   version='0.1.0',
    author="Presidio",
    description="Private Python library to process all file types",
    packages=find_packages(),
@@ -17,10 +18,6 @@ setup(
        "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
    ],
    python_requires='>=3.6',
-   setup_requires=['setuptools-git-versioning'],
-   version_config={
-       "template": "{tag}",
-       "dev_template": "{tag}.dev{ccount}+git.{sha}",
-       "starting_version": "0.1.0"
-   }
+   use_scm_version=True,
+   setup_requires=['setuptools_scm'],
 )
