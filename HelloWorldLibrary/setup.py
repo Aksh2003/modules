@@ -18,8 +18,6 @@ setup(
        "Topic :: Internet :: WWW/HTTP :: Dynamic Content"
    ],
    python_requires='>=3.6',
-   setup_requires=['setuptools-git-versioning'],
-   version_config={
-       "dirty_template": "{tag}",
-   }
+   use_scm_version=True,
+   setup_requires=['setuptools_scm'],
 )
