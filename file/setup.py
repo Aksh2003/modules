@@ -2,7 +2,6 @@ from setuptools import setup, find_packages
 
 setup(
    name="file",
-   version='0.1.0',
    author="Presidio",
    description="Private Python library to process all file types",
    packages=find_packages(),
