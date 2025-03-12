@@ -1,5 +1,5 @@
-build/*
-dist/*
-env/
-*.egg-info/
-.eggs/*
+**/build/
+**/dist/
+**/env/
+**/*.egg-info/
+**/.eggs/*
