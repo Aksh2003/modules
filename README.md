@@ -16,7 +16,7 @@ pip3 install -r requirements.txt
 ### 3. Goto any modules dir
 
 ```
-cd csv
+cd modules/csv
 ```
 
 ### 4. Set the Package Version Number:
@@ -34,7 +34,7 @@ python3 setup.py sdist bdist_wheel
 
 ### 5. Publish Package from Local:
 ```
-TWINE_PASSWORD=${CI_JOB_TOKEN} TWINE_USERNAME=gitlab-ci-token python -m twine upload --repository-url ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/pypi dist/*
+TWINE_PASSWORD=<PERSONAL_ACCESS_TOKEN> TWINE_USERNAME=gitlab-ci-token python -m twine upload --repository-url https://gitlab.presidio.com/api/v4/projects/<PROJECT_ID>/packages/pypi dist/*
 ```
 
 

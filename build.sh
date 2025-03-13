@@ -1,5 +1,7 @@
 #!/bin/bash
 
+cd modules
+
 for folder in */; do
     if [ -d "$folder" ]; then
         echo "Building $folder..."
