@@ -2,7 +2,7 @@ import PyPDF2
 import pikepdf
 from io import BytesIO
 
-def convert_pdf_to_text(self, file: bytes) -> str:
+def retrieve_texts(file: bytes) -> list[str]:
    text = ""
    try:
       pdf_reader = PyPDF2.PdfReader(BytesIO(file))
@@ -12,4 +12,4 @@ def convert_pdf_to_text(self, file: bytes) -> str:
       with pikepdf.open(file) as pdf:
             for page in pdf.pages:
                text += page.get_text()
-   return text
+   return [text]
