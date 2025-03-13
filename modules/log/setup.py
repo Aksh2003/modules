@@ -1,7 +1,7 @@
 from setuptools import setup, find_packages
 
 setup(
-   name="log",
+   name="presidio-log",
    author="Presidio",
    description="Private Python library to process log file",
    packages=find_packages(),

@@ -1,7 +1,7 @@
 from setuptools import setup, find_packages
 
 setup(
-   name="pdf",
+   name="presidio-pdf",
    author="Presidio",
    description="Private Python library to process PDF file",
    packages=find_packages(),

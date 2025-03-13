@@ -1,1 +1,0 @@
-from .docx import retrieve_texts

@@ -1,7 +1,7 @@
 from setuptools import setup, find_packages
 
 setup(
-   name="xlsx",
+   name="presidio-xlsx",
    author="Presidio",
    description="Private Python library to process xlsx file",
    packages=find_packages(),

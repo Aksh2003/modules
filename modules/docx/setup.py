@@ -1,7 +1,7 @@
 from setuptools import setup, find_packages
 
 setup(
-   name="docx",
+   name="presidio-docx",
    author="Presidio",
    description="Private Python library to process Doc file",
    packages=find_packages(),

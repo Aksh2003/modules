@@ -1,9 +1,9 @@
-import docx as docs
+import docx
 from io import BytesIO
 
 def retrieve_texts(file: bytes) -> list[str]:
    text = ""
-   doc = docs.Document(BytesIO(file))
+   doc = docx.Document(BytesIO(file))
    for paragraph in doc.paragraphs:
       text += paragraph.text
    return [text]

@@ -1,7 +1,7 @@
 from setuptools import setup, find_packages
 
 setup(
-   name="txt",
+   name="presidio-txt",
    author="Presidio",
    description="Private Python library to process txt file",
    packages=find_packages(),

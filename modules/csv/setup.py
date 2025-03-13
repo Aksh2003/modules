@@ -1,7 +1,7 @@
 from setuptools import setup, find_packages
 
 setup(
-   name="csv",
+   name="presidio-csv",
    author="Presidio",
    description="Private Python library to process csv file",
    packages=find_packages(),
