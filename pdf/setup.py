@@ -1,9 +1,9 @@
 from setuptools import setup, find_packages
 
 setup(
-   name="file",
+   name="pdf",
    author="Presidio",
-   description="Private Python library to process all file types",
+   description="Private Python library to process PDF file",
    packages=find_packages(),
    include_package_data=True,
    install_requires=["PyPDF2==3.0.1", "pikepdf==9.5.2"],
