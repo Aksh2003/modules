@@ -1,0 +1,6 @@
+wheel
+twine
+setuptools
+setuptools_scm
+PyPDF2
+pikepdf
