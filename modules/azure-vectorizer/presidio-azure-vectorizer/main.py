@@ -120,11 +120,11 @@ class AzureVectorizer:
         self.search_index_client.create_or_update_index(index)
         print(f'Index "{self.search_client._index_name}" created or updated')
     
-    def store_document(self, document: list):
+    def store_documents(self, documents: list):
         """
         Stores a document in the Azure AI Search index.
         
         :param document: A dictionary representing the document to be stored.
         """
-        self.search_client.upload_documents(document)
+        self.search_client.upload_documents(documents)
         print(f"Stored document in index '{self.search_client._index_name}'")

@@ -1,0 +1,112 @@
+from opensearchpy import OpenSearch, RequestsHttpConnection
+from opensearchpy.helpers import bulk
+
+class AwsVectorizer:
+    def __init__(self, config: dict):
+        """
+        Initializes the AwsVectorizer with the given configuration.
+        
+        :param config: A dictionary containing configuration values for AWS Open Search.
+        """
+        self.config = config
+        self.open_search_client = OpenSearch(
+            hosts=[{"host": config["OPEN_SEARCH_ENDPOINT"], "port": 443}],
+            http_auth=(config["OPEN_SEARCH_DASHBOARD_USERNAME"], config["OPEN_SEARCH_DASHBOARD_PASSWORD"]), 
+            use_ssl=True,
+            verify_certs=True,
+            connection_class=RequestsHttpConnection,
+        )
+
+    def _map_field_type(self, field_type: str):
+        """
+        Maps custom field types to OpenSearch field types.
+        
+        :param field_type: The custom field type as a string.
+        :return: A dictionary representing the OpenSearch field type.
+        """
+        aws_mapping = {
+            "String": {"type": "keyword"},
+            "Int32": {"type": "integer"},
+            "Int64": {"type": "long"},
+            "Double": {"type": "double"},
+            "Boolean": {"type": "boolean"},
+            "DateTimeOffset": {"type": "date"},
+            "GeographyPoint": {"type": "geo_point"},
+            "CollectionString": {"type": "keyword"},  
+            "CollectionInt32": {"type": "integer"},  
+            "CollectionDouble": {"type": "double"},
+            "CollectionBoolean": {"type": "boolean"},
+            "CollectionDateTimeOffset": {"type": "date"},
+            "VectorEmbedding": {"type": "knn_vector", "dimension": 1536}
+        }
+        return aws_mapping.get(field_type)
+
+    def create_or_update_index(self, metadata_fields: list):
+        """
+        Creates or updates an OpenSearch index with k-NN vector search capabilities.
+
+        :param metadata_fields: A list of dictionaries containing metadata field definitions.
+        """
+        index_name = self.config["INDEX_NAME"]
+        if not self.open_search_client.indices.exists(index=index_name):
+            # Define metadata fields dynamically
+            metadata_properties = {}
+            for field in metadata_fields:
+                mapped_type = self._map_field_type(field["type"])
+                if mapped_type:
+                    metadata_properties[field["name"]] = mapped_type
+                elif field["type"] == "ComplexType":
+                    metadata_properties[field["name"]] = {
+                        "type": "object",
+                        "properties": {sub_field["name"]: self._map_field_type(sub_field["type"]) for sub_field in field["fields"]}
+                    }
+
+            # Define index mappings
+            index_body = {
+                "settings": {
+                    "index": {
+                        "knn": True,
+                        "number_of_shards": 1,
+                        "number_of_replicas": 1
+                    }
+                },
+                "mappings": {
+                    "properties": {
+                        "id": {"type": "keyword"},
+                        "content": {"type": "text"},
+                        "metadata": {
+                            "type": "object",
+                            "properties": metadata_properties
+                        },
+                        "chunk_vector": {
+                            "type": "knn_vector",
+                            "dimension": 1536,
+                            "method": {
+                                "name": "hnsw",
+                                "space_type": "cosinesimil"
+                            }
+                        }
+                    }
+                }
+            }
+
+            self.open_search_client.indices.create(index=index_name, body=index_body)
+            print(f"Created index with k-NN enabled: {index_name}")
+    
+    def store_documents(self, documents: list):
+        """
+        Stores a document in the AWS Open Search index.
+        
+        :param document: A dictionary representing the document to be stored.
+        """
+        index_name = self.config["INDEX_NAME"]
+        bulk_data = [
+            {
+                "_index": index_name,
+                "_id": doc["id"],
+                "_source": doc
+            }
+            for doc in documents
+        ]
+        bulk(self.open_search_client, bulk_data)
+        print(f"Stored document in index '{index_name}")
