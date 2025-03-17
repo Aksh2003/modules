@@ -2,7 +2,7 @@ import boto3
 import json
 from botocore.exceptions import BotoCoreError, ClientError
 
-class AWSSecretManager:
+class SecretStore:
     def __init__(self, region_name="us-east-1"):
         """Initialize AWS Secrets Manager client."""
         self.client = boto3.client("secretsmanager", region_name=region_name)

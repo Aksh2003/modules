@@ -1,1 +1,1 @@
-from .main import AWSSecretManager
+from .main import SecretStore
