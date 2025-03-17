@@ -1,1 +1,1 @@
-from .main import AzureKeyVaultManager
+from .main import SecretStore

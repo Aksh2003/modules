@@ -2,7 +2,7 @@ from azure.identity import DefaultAzureCredential
 from azure.keyvault.secrets import SecretClient
 from azure.core.exceptions import ResourceNotFoundError
 
-class AzureKeyVaultManager:
+class SecretStore:
     def __init__(self, keyvault_name, region="eastus"):
         """
         Initialize Azure Key Vault client.
