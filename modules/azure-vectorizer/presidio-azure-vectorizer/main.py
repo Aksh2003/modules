@@ -62,7 +62,7 @@ class AzureVectorizer:
         }
         return mapping.get(field_type, None)
 
-    def create_or_update_index(self, metadata_fields: list):
+    def create_or_update_index(self, metadata_fields: list = None):
         """
         Creates or updates an Azure AI Search index with vector search capabilities.
         
@@ -95,18 +95,18 @@ class AzureVectorizer:
 
         # Define metadata fields
         metadata_search_fields = []
-        for field in metadata_fields:
-            mapped_type = self._map_field_type(field["type"])
-            if mapped_type:
-                metadata_search_fields.append(SearchField(name=field["name"], type=mapped_type))
-            elif field["type"] == "ComplexType":
-                metadata_search_fields.append(SearchField(name=field["name"], type=SearchFieldDataType.ComplexType, fields=field["fields"]))
+        if metadata_fields:
+            for field in metadata_fields:
+                mapped_type = self._map_field_type(field["type"])
+                if mapped_type:
+                    metadata_search_fields.append(SearchField(name=field["name"], type=mapped_type))
+                elif field["type"] == "ComplexType":
+                    metadata_search_fields.append(SearchField(name=field["name"], type=SearchFieldDataType.ComplexType, fields=field["fields"]))
 
         # Define index fields
         search_fields = [
             SearchField(name="id", type=SearchFieldDataType.String, key=True),
             SearchField(name="content", type=SearchFieldDataType.String),
-            SearchField(name="metadata", type=SearchFieldDataType.ComplexType, fields=metadata_search_fields),
             SearchField(
                 name="chunk_vector",
                 type=SearchFieldDataType.Collection(SearchFieldDataType.Single),
@@ -114,6 +114,9 @@ class AzureVectorizer:
                 vector_search_profile_name="hnswProfile"
             )
         ]
+
+        if metadata_search_fields:
+            search_fields.append(SearchField(name="metadata", type=SearchFieldDataType.ComplexType, fields=metadata_search_fields))
 
         # Create or update the index
         index = SearchIndex(name=self.search_client._index_name, fields=search_fields, vector_search=vector_search)
