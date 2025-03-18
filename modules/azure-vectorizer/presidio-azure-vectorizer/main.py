@@ -29,13 +29,13 @@ class AzureVectorizer:
         """
         self.config = config
         self.search_index_client = SearchIndexClient(
-            endpoint=config["AI_SEARCH_ENDPOINT"], 
-            credential=AzureKeyCredential(config["AI_SEARCH_KEY"])
+            endpoint=config["ai_search_endpoint"], 
+            credential=AzureKeyCredential(config["ai_search_key"])
         )
         self.search_client = SearchClient(
-            endpoint=self.config["AI_SEARCH_ENDPOINT"],
-            index_name=self.config["INDEX_NAME"],
-            credential=AzureKeyCredential(self.config["AI_SEARCH_KEY"])
+            endpoint=self.config["ai_search_endpoint"],
+            index_name=self.config["index_name"],
+            credential=AzureKeyCredential(self.config["ai_search_key"])
         )
     
     def _map_field_type(self, field_type: str):
@@ -77,10 +77,10 @@ class AzureVectorizer:
                     vectorizer_name="textVectorizer",
                     kind="azureOpenAI",
                     parameters=AzureOpenAIVectorizerParameters(
-                        resource_url=self.config["AZURE_OPENAI_ENDPOINT"],
-                        api_key=self.config["AZURE_OPENAI_KEY"],
-                        deployment_name=self.config["MODEL_DEPLOYMENT_NAME"],
-                        model_name=self.config["MODEL_NAME"],
+                        resource_url=self.config["openai_endpoint"],
+                        api_key=self.config["openai_key"],
+                        deployment_name=self.config["model_deployment_name"],
+                        model_name=self.config["model_name"],
                     ),
                 ),
             ],

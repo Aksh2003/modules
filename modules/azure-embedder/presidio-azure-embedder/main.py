@@ -17,10 +17,10 @@ class AzureEmbedder:
         """
         self.config = config
         self.model = AzureOpenAIEmbeddings(
-            azure_deployment=config["MODEL_DEPLOYMENT_NAME"],
-            azure_endpoint=config["AZURE_OPENAI_ENDPOINT"],
-            api_key=config["AZURE_OPENAI_KEY"],
-            openai_api_version="2024-02-01",
+            azure_deployment=config["deployment_name"],
+            azure_endpoint=config["endpoint"],
+            api_key=config["key"],
+            openai_api_version=config["api_version"],
             dimensions=1536
         )
 

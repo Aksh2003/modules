@@ -19,12 +19,16 @@ class AwsEmbedder:
         self.config = config
         
         extra_kwargs = {}
-        extra_kwargs["aws_access_key_id"] = config["AWS_ACCESS_KEY_ID"]
-        extra_kwargs["aws_secret_access_key"] = config["AWS_SECRET_ACCESS_KEY"]
-        extra_kwargs["aws_session_token"] = config["AWS_SESSION_TOKEN"]
 
-        self.bedrock_client = boto3.client("bedrock-runtime", region_name=config["AWS_REGION"], **extra_kwargs)
-        self.bedrock_model_id = config["BEDROCK_MODEL_ID"]
+        # Only add credentials if they are explicitly provided
+        if "key_id" in config and "secret_access_key" in config:
+            extra_kwargs["aws_access_key_id"] = config["key_id"]
+            extra_kwargs["aws_secret_access_key"] = config["secret_access_key"]
+            if "session_token" in config:
+                extra_kwargs["aws_session_token"] = config["session_token"]
+
+        self.bedrock_client = boto3.client("bedrock-runtime", region_name=config["model_region"], **extra_kwargs)
+        self.bedrock_model_id = config["model_id"]
 
     def embed_text(self, text):
         """
