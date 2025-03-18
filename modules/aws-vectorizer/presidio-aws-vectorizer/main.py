@@ -10,8 +10,8 @@ class AwsVectorizer:
         """
         self.config = config
         self.open_search_client = OpenSearch(
-            hosts=[{"host": config["OPEN_SEARCH_ENDPOINT"], "port": 443}],
-            http_auth=(config["OPEN_SEARCH_DASHBOARD_USERNAME"], config["OPEN_SEARCH_DASHBOARD_PASSWORD"]), 
+            hosts=[{"host": config["host"], "port": 443}],
+            http_auth=(config["username"], config["password"]), 
             use_ssl=True,
             verify_certs=True,
             connection_class=RequestsHttpConnection,
@@ -47,7 +47,7 @@ class AwsVectorizer:
 
         :param metadata_fields: A list of dictionaries containing metadata field definitions.
         """
-        index_name = self.config["INDEX_NAME"]
+        index_name = self.config["index_name"]
         if not self.open_search_client.indices.exists(index=index_name):
             # Define metadata fields dynamically
             metadata_properties = {}
@@ -99,7 +99,7 @@ class AwsVectorizer:
         
         :param document: A dictionary representing the document to be stored.
         """
-        index_name = self.config["INDEX_NAME"]
+        index_name = self.config["index_name"]
         bulk_data = [
             {
                 "_index": index_name,
