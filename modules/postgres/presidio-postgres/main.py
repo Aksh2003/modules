@@ -1,0 +1,385 @@
+from sqlalchemy.orm import sessionmaker, scoped_session
+from sqlalchemy import create_engine, desc, asc
+from datetime import datetime
+import uuid
+from typing import List
+from .model import PromptContent, PromptDocumentItem, ChatContent, ChatSession, ConversationDocumentItem, UserChat, ChatDocumentItem, ResponseMetadata, UserQuestion, LLMAnswer
+from .helper import map_to_promptDocumentItem, get_current_datetime_utc, get_timestring,get_current_datetime_utc, format_timestamp_for_db
+
+class PostgresDBService:
+    """Service to handle chat history operations in PostgreSQL."""
+
+    def __init__(self, config):
+        """Initialize PostgreSQL connection."""
+        print("POSTGRESDB MODULE")
+        self.engine = create_engine(config["db_url"], pool_size=10, max_overflow=5)
+        self.sessionlocal = scoped_session(sessionmaker(bind=self.engine))
+        print("PostgresDBService initialized successfully.")
+
+    def create_chat(self, user_id: str, title: str, conversation: ConversationDocumentItem, chat_id: str = None):
+        session = self.sessionlocal()
+        try:
+            current_timestamp = datetime.fromisoformat(get_timestring(get_current_datetime_utc(), exclude_timezone=True))
+            chat_session = ChatSession(
+                chat_id=uuid.UUID(chat_id),
+                user_id=user_id,
+                title=title,
+                created_at=current_timestamp,
+                updated_at=current_timestamp,
+                deleted_at=None
+            )
+
+            # Add chat session to the database
+            session.add(chat_session)
+            session.flush()
+
+            # Insert chat contents
+            chat_content = ChatContent(
+                chat_id = chat_session.chat_id,
+                query = conversation.query.content,
+                queried_at = format_timestamp_for_db(conversation.query.timestamp),
+                response = conversation.response.content,
+                responded_at = format_timestamp_for_db(conversation.response.timestamp),
+                contexts = conversation.response.context,
+                guardrail_response_time_ms = conversation.response.metadata.guardrail_response_time_ms,
+                context_response_time_ms = conversation.response.metadata.context_response_time_ms,
+                vector_search_response_time_ms = conversation.response.metadata.vector_search_response_time_ms,
+                model_response_time_ms = conversation.response.metadata.model_response_time_ms,
+                total_response_time_ms = conversation.response.metadata.total_response_time_ms,
+                created_at = current_timestamp,
+                updated_at = current_timestamp,
+                deleted_at = None
+            )
+
+            session.add(chat_content)
+            session.commit()
+            return chat_session.chat_id
+        except Exception as e:
+            session.rollback()
+            return None
+        finally:
+            session.close()
+
+    def create_message(self, chat_id: str, user_id: str, conversation: ConversationDocumentItem):
+        session = self.sessionlocal()
+        try:
+            current_time = get_timestring(get_current_datetime_utc(), exclude_timezone = True)
+            chat_content = ChatContent(
+                chat_id = chat_id,
+                query = conversation.query.content,
+                queried_at = format_timestamp_for_db(conversation.query.timestamp),
+                response = conversation.response.content,
+                responded_at = format_timestamp_for_db(conversation.response.timestamp),
+                contexts = conversation.response.context,
+                guardrail_response_time_ms = conversation.response.metadata.guardrail_response_time_ms,
+                context_response_time_ms = conversation.response.metadata.context_response_time_ms,
+                vector_search_response_time_ms = conversation.response.metadata.vector_search_response_time_ms,
+                model_response_time_ms = conversation.response.metadata.model_response_time_ms,
+                total_response_time_ms = conversation.response.metadata.total_response_time_ms,
+                created_at = datetime.fromisoformat(current_time),
+                updated_at = datetime.fromisoformat(current_time),
+                deleted_at = None
+            )
+            session.add(chat_content)
+            session.commit()
+            chat_session = session.query(ChatSession).filter_by(chat_id=chat_id).first()
+            if chat_session:
+                chat_session.updated_at = datetime.fromisoformat(current_time)
+                session.commit()
+            return chat_id 
+        except Exception as e:
+            session.rollback()
+            return None
+        finally:
+            session.close()
+
+    def update_chat(self, chat_document: ChatDocumentItem):
+        session = self.sessionlocal()
+        try:
+            chat_session = session.query(ChatSession).filter_by(chat_id=chat_document.id).first()
+
+            chat_session.title = chat_document.title  # Update title
+            chat_session.updated_at = format_timestamp_for_db(chat_document.last_updated)  # Update timestamp
+            session.commit()
+
+        except Exception as e:
+            session.rollback()
+        finally:
+            session.close()
+
+    def get_user_chats(self, user_id: str, limit: int = None, offset: int = None):
+        session = self.sessionlocal()
+        try:
+            query = (
+                session.query(ChatSession.chat_id, ChatSession.title, ChatSession.created_at, ChatSession.updated_at)
+                .filter((ChatSession.user_id == user_id) & (ChatSession.deleted_at == None))
+                .order_by(desc(ChatSession.updated_at))
+            )
+
+            if limit:
+                query = query.offset(offset).limit(limit)
+
+            result = query.all()
+            chats = []
+            for item in result:
+                chat = UserChat(
+                    id = str(item.chat_id),
+                    title = item.title,
+                    timestamp = get_timestring(item.created_at),
+                    last_updated = get_timestring(item.updated_at)
+                )
+                chats.append(chat.model_dump())
+            return chats
+
+        except Exception as e:
+            return None
+        finally:
+            session.close()
+    
+    def get_chat(self, chat_id: str, user_id: str) -> ChatDocumentItem:
+        session = self.sessionlocal()
+        try:
+            chat_session_query = session.query(
+                    ChatSession.chat_id, 
+                    ChatSession.user_id, 
+                    ChatSession.title, 
+                    ChatSession.created_at, 
+                    ChatSession.updated_at
+                ).filter(( ChatSession.chat_id == uuid.UUID(chat_id) ) & ( ChatSession.user_id == user_id ) & ( ChatSession.deleted_at == None ) )
+
+            chat_session = chat_session_query.all()
+            if len(chat_session) == 0:
+                return None
+            chat_session = chat_session[0]
+            
+            chat_content_query = session.query(
+                    ChatContent.query, 
+                    ChatContent.queried_at, 
+                    ChatContent.response, 
+                    ChatContent.responded_at, 
+                    ChatContent.contexts, 
+                    ChatContent.guardrail_response_time_ms, 
+                    ChatContent.context_response_time_ms,
+                    ChatContent.vector_search_response_time_ms,
+                    ChatContent.model_response_time_ms, 
+                    ChatContent.total_response_time_ms, 
+                    ChatContent.created_at, 
+                    ChatContent.updated_at
+                ).filter( 
+                    ( ChatContent.chat_id == uuid.UUID(chat_id) ) & 
+                    ( ChatContent.deleted_at == None ) 
+                ).order_by(asc(ChatContent.id))
+                
+            chat_content = chat_content_query.all()
+            content: List[ConversationDocumentItem] = []
+            for item in chat_content:
+                document_item = ConversationDocumentItem(
+                    query = UserQuestion(
+                        content=item.query,
+                        timestamp= get_timestring(item.queried_at)
+                    ),
+                    response = LLMAnswer(
+                        content=item.response,
+                        timestamp= get_timestring(item.responded_at),
+                        context = item.contexts,
+                        metadata=ResponseMetadata(
+                            guardrail_response_time_ms = item.guardrail_response_time_ms,
+                            context_response_time_ms = item.context_response_time_ms,
+                            vector_search_response_time_ms = item.vector_search_response_time_ms,
+                            model_response_time_ms = item.model_response_time_ms,
+                            total_response_time_ms = item.total_response_time_ms,
+                        )
+                    )
+                )
+                content.append(document_item)
+            chat_document_item = ChatDocumentItem(
+                id = chat_id,
+                user_id = user_id,
+                title = chat_session.title,
+                timestamp = get_timestring(chat_session.created_at),
+                last_updated = get_timestring(chat_session.updated_at),
+                content = content
+            )
+            return chat_document_item
+        except Exception as e:
+            return None
+        finally:
+            session.close()
+   
+    
+    def create_prompt(self, prompt: PromptDocumentItem):
+        """Create a new prompt in PostgreSQL."""
+        session = self.sessionlocal()
+        try:
+
+            # Check if a prompt with the same name and content already exists
+            existing_prompts = session.query(PromptContent).filter_by(prompt_name=prompt.prompt_name).all()
+            if existing_prompts:
+                if any(existing_prompt.version_id == prompt.version_id for existing_prompt in existing_prompts):
+                    return {"status": "failed", "message": "A prompt with the same content already exists"}   
+            # Deactivate the currently active prompt (if any)
+            active_prompt = session.query(PromptContent).filter_by(prompt_name=prompt.prompt_name, is_current=True).first()
+            
+            if active_prompt:
+                self.set_prompt_status(active_prompt.id, False)
+
+            # Insert the new prompt
+            prompt_payload = PromptContent(
+                id=prompt.id,
+                version_id=prompt.version_id,
+                version_name = prompt.version_name,
+                prompt_name=prompt.prompt_name,
+                prompt_value=prompt.prompt_value,
+                is_current=prompt.is_current,
+                created_at=prompt.created_at,
+                created_by=prompt.created_by,
+                updated_at=prompt.updated_at,
+                updated_by=prompt.updated_by,
+            )
+            session.add(prompt_payload)
+            session.commit()
+
+            promptData = map_to_promptDocumentItem(prompt_payload)
+
+            return {"status": "success", "data": promptData.model_dump() , "message": "Prompt created successfully"}
+        
+        except Exception as err:
+            session.rollback()
+            return {"status": "failed", "message": "Database error occurred"}
+        
+        finally:
+            session.close()
+
+    def get_prompts(self, limit: int = 5, offset: int = 0):
+        """Fetch prompts with pagination."""
+        session = self.sessionlocal()
+        try:
+            query = session.query(PromptContent)
+            if limit:
+                query = query.offset(offset).limit(limit)
+            result = query.all()
+            prompts = [map_to_promptDocumentItem(item).model_dump() for item in result]
+            return prompts
+        except Exception as err:
+            raise err
+        finally:
+            session.close()
+
+    def get_prompt_by_id(self, prompt_id: str):
+        """Fetch a prompt by ID."""
+        session = self.sessionlocal()
+        try:
+            result = session.query(PromptContent).filter(PromptContent.id == prompt_id).first()
+            return map_to_promptDocumentItem(result).model_dump() if result else None
+            
+        except Exception as err:
+            raise err
+        finally:
+            session.close()
+
+    def set_prompt_status(self, prompt_id: str, is_current: bool):
+        """Update prompt status."""
+
+        session = self.sessionlocal()
+        try:
+
+            # Retrieve the prompt by ID
+            prompt_session = session.query(PromptContent).filter_by(id=prompt_id).first()
+
+            if not prompt_session:
+                return None
+
+            # If setting as current, deactivate the existing active prompt with the same name
+            if is_current:
+                active_prompt = session.query(PromptContent).filter_by(prompt_name=prompt_session.prompt_name, is_current=True).first()
+                
+                if active_prompt:
+                    active_prompt.is_current = False
+                    session.add(active_prompt)
+            
+            # Update the current prompt's status and timestamp
+            prompt_session.is_current = is_current
+            session.add(prompt_session)
+            session.commit()
+
+            
+            # Return the updated prompt data
+            prompt = map_to_promptDocumentItem(prompt_session)
+            return prompt.model_dump()
+
+        except Exception as err:
+            session.rollback()
+            raise err
+
+        finally:
+            session.close()
+
+    def delete_prompt(self, prompt_id: str, prompt_name: str):
+        """Delete a prompt."""
+        session = self.sessionlocal()
+        try:
+            prompt = (
+                session.query(PromptContent)
+                .filter(PromptContent.id == prompt_id, PromptContent.prompt_name == prompt_name)
+                .first()
+            )
+            if prompt:
+                session.delete(prompt)
+                session.commit()
+                return prompt_id
+            else:
+                return None
+
+        except Exception as err:
+            session.rollback()
+            raise err
+        finally:
+            session.close()
+
+    def get_prompts_by_attributes(self, attribute: str, value: str):
+        """Fetch prompts based on attributes."""
+
+        attribute =  "prompt_name" if attribute=="promptName" else "version_id"
+        
+        session = self.sessionlocal()
+        try:
+            query = session.query(PromptContent).filter(getattr(PromptContent, attribute) == value)
+            result = query.all()
+            prompts = [map_to_promptDocumentItem(item).model_dump() for item in result]
+            return prompts if prompts else None
+        except Exception as err:
+            raise err
+        finally:
+            session.close()
+
+    def get_active_prompt_name(self, prompt_name: str):
+        session = self.sessionlocal()
+        try:
+            prompt = (
+                session.query(PromptContent)
+                .filter(PromptContent.prompt_name == prompt_name, PromptContent.is_current == True)
+                .first()
+            )
+            return prompt.prompt_value if prompt else {}
+        except Exception as err:
+            raise err
+        finally:
+            session.close()
+
+    def get_active_prompt(self, prompt_name: str):
+
+        session = self.sessionlocal()
+        try:
+            prompt = (
+                session.query(PromptContent)
+                .filter(PromptContent.prompt_name == prompt_name, PromptContent.is_current == True)
+                .first()
+            )
+            if prompt:
+                prompt = map_to_promptDocumentItem(prompt)
+                return prompt.model_dump()
+            return None
+        except Exception as err:
+            raise err
+        finally:
+            session.close()
