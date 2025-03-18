@@ -66,12 +66,12 @@ class CosmosDBService:
     def create_prompt(self, prompt):
         """Create a new prompt in CosmosDB."""
         try:
-            print(f"Creating prompt in CosmosDB with versionId: {prompt.version_id}")
              # Check if a prompt with the same name and content already exists
-            prompts_list_with_current_prompt_name = self.get_prompts_by_attributes("promptName",prompt.prompt_name)
+            prompts_list_with_current_prompt_name = [
+            PromptDocumentItem(**item) for item in self.get_prompts_by_attributes("promptName", prompt.prompt_name)
+        ]
             
             if any(existing_prompt.version_id ==  prompt.version_id for existing_prompt in prompts_list_with_current_prompt_name):
-                print(f"A prompt with versionId {prompt.version_id} already exists. Skipping upsert.")
                 return {"status": "failed", "message": "A prompt with the same content already exists"}
             
             # Deactivate the currently active prompt (if any)
@@ -85,10 +85,9 @@ class CosmosDBService:
             return {"status": "success", "data": prompt, "message": "Prompt created successfully"}
         
         except CosmosHttpResponseError as e:
-            print(f"Error creating prompt: {e}")
             return {"status": "failed", "message": "Database error occurred"}
 
-    def get_prompts(self, limit: int = 5, offset: int = 0):
+    def get_prompts(self, limit: int = None, offset: int = 0):
         """Fetch prompts with pagination."""
         result = list(self.container.query_items(
         query=f"SELECT * FROM c",

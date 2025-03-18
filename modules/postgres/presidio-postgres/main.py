@@ -250,11 +250,11 @@ class PostgresDBService:
         finally:
             session.close()
 
-    def get_prompts(self, limit: int = 5, offset: int = 0):
+    def get_prompts(self, limit: int = None, offset: int = 0):
         """Fetch prompts with pagination."""
         session = self.sessionlocal()
         try:
-            query = session.query(PromptContent)
+            query = session.query(PromptContent).order_by(PromptContent.updated_at.desc())
             if limit:
                 query = query.offset(offset).limit(limit)
             result = query.all()
