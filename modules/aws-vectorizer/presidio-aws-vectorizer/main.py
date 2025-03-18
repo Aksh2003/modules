@@ -41,26 +41,27 @@ class AwsVectorizer:
         }
         return aws_mapping.get(field_type)
 
-    def create_or_update_index(self, metadata_fields: list):
+    def create_or_update_index(self, metadata_fields: list = None):
         """
         Creates or updates an OpenSearch index with k-NN vector search capabilities.
 
-        :param metadata_fields: A list of dictionaries containing metadata field definitions.
+        :param metadata_fields: (Optional) A list of dictionaries containing metadata field definitions.
         """
         index_name = self.config["index_name"]
         if not self.open_search_client.indices.exists(index=index_name):
             # Define metadata fields dynamically
             metadata_properties = {}
-            for field in metadata_fields:
-                mapped_type = self._map_field_type(field["type"])
-                if mapped_type:
-                    metadata_properties[field["name"]] = mapped_type
-                elif field["type"] == "ComplexType":
-                    metadata_properties[field["name"]] = {
-                        "type": "object",
-                        "properties": {sub_field["name"]: self._map_field_type(sub_field["type"]) for sub_field in field["fields"]}
-                    }
-
+            if metadata_fields:
+                for field in metadata_fields:
+                    mapped_type = self._map_field_type(field["type"])
+                    if mapped_type:
+                        metadata_properties[field["name"]] = mapped_type
+                    elif field["type"] == "ComplexType":
+                        metadata_properties[field["name"]] = {
+                            "type": "object",
+                            "properties": {sub_field["name"]: self._map_field_type(sub_field["type"]) for sub_field in field["fields"]}
+                        }
+            
             # Define index mappings
             index_body = {
                 "settings": {
@@ -74,10 +75,6 @@ class AwsVectorizer:
                     "properties": {
                         "id": {"type": "keyword"},
                         "content": {"type": "text"},
-                        "metadata": {
-                            "type": "object",
-                            "properties": metadata_properties
-                        },
                         "chunk_vector": {
                             "type": "knn_vector",
                             "dimension": 1536,
@@ -89,10 +86,16 @@ class AwsVectorizer:
                     }
                 }
             }
+            
+            # Add metadata properties if available
+            if metadata_properties:
+                index_body["mappings"]["properties"]["metadata"] = {
+                    "type": "object",
+                    "properties": metadata_properties
+                }
 
             self.open_search_client.indices.create(index=index_name, body=index_body)
             print(f"Created index with k-NN enabled: {index_name}")
-    
     def store_documents(self, documents: list):
         """
         Stores a document in the AWS Open Search index.
