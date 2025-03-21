@@ -1,1 +1,1 @@
-from .main import retrieve_files_from_azure_blob
+from .main import retrieve_files

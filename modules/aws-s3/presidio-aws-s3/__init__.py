@@ -1,1 +1,1 @@
-from .main import retrieve_files_from_aws_s3
+from .main import retrieve_files
