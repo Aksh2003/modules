@@ -1,1 +1,1 @@
-from .main import AisearchVectorLoader
+from .main import AzureVectorizer

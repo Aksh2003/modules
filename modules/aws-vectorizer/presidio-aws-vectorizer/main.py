@@ -1,7 +1,7 @@
 from opensearchpy import OpenSearch, RequestsHttpConnection
 from opensearchpy.helpers import bulk
 
-class OpensearchVectorLoader:
+class AwsVectorizer:
     def __init__(self, config: dict):
         """
         Initializes the AwsVectorizer with the given configuration.
