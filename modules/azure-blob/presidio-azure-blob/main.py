@@ -64,7 +64,7 @@ def _download_blob(container_client, blob_name: str) -> Tuple[str, bytes]:
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Unexpected error downloading blob: {str(e)}")
 
-def retrieve_files_from_azure_blob(config) -> List[UploadFile]:
+def retrieve_files(config) -> List[UploadFile]:
     """Retrieve files from Azure Blob Storage and return them as UploadFile objects."""
     try:
         container_client = _connect(config)
