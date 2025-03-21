@@ -1,1 +1,1 @@
-from .main import AwsVectorizer
+from .main import OpensearchVectorLoader

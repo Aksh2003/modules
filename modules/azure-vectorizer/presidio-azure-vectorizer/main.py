@@ -13,7 +13,7 @@ from azure.search.documents.indexes.models import (
 )
 
 
-class AzureVectorizer:
+class AisearchVectorLoader:
     """
     A class to handle vector storage and retrieval in Azure AI Search.
     
