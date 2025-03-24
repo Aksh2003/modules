@@ -3,7 +3,7 @@ from sqlalchemy import create_engine, desc, asc
 from datetime import datetime
 import uuid
 from typing import List
-from .model import PromptContent, PromptDocumentItem, ChatContent, ChatSession, ConversationDocumentItem, UserChat, ChatDocumentItem, ResponseMetadata, UserQuestion, LLMAnswer
+from .model import ClientItem, PromptContent, PromptDocumentItem, ChatContent, ChatSession, ConversationDocumentItem, UserChat, ChatDocumentItem, ResponseMetadata, UserQuestion, LLMAnswer
 from .helper import map_to_promptDocumentItem, get_current_datetime_utc, get_timestring,get_current_datetime_utc, format_timestamp_for_db
 
 class PostgresDBService:
@@ -379,6 +379,19 @@ class PostgresDBService:
                 prompt = map_to_promptDocumentItem(prompt)
                 return prompt.model_dump()
             return None
+        except Exception as err:
+            raise err
+        finally:
+            session.close()
+
+
+    def get_client_by_id(self, client_id: str):
+        """Fetch a client by client ID."""
+        session = self.sessionlocal()
+        try:
+            result = session.query(ClientItem).filter(ClientItem.client_id == client_id).first()
+            return result
+            
         except Exception as err:
             raise err
         finally:

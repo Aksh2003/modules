@@ -1,5 +1,5 @@
 from sqlalchemy import (
-    Column, String, Text, TIMESTAMP, ForeignKey, ARRAY, REAL, func, Integer, Boolean
+    Column, String, Text, TIMESTAMP, ForeignKey, ARRAY, REAL, func, Integer, Boolean, LargeBinary
 )
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.declarative import declarative_base
@@ -111,6 +111,21 @@ class PromptContent(Base):
     created_by = Column(String(100), nullable=True)
     updated_at = Column(TIMESTAMP, default=func.now(), onupdate=func.now())
     updated_by = Column(String(100), nullable=True)
+
+class ClientItem(Base):
+    __tablename__ = "clients"
+ 
+    client_id = Column(PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    client_name = Column(String(100), nullable=False)
+    theme = Column(String(100), nullable=False)
+    primary_light_color = Column(String(100),nullable=False)
+    primary_dark_color = Column(String(100), nullable=False)
+    embedding_llm_provider = Column(String(100), nullable=False)
+    vectordb_type = Column(String(100), nullable=False)
+    chat_llm_provider = Column(String(100), nullable=False)
+    light_theme_logo = Column(LargeBinary, nullable=False)
+    dark_theme_logo = Column(LargeBinary, nullable=False)
+    vector_index_name = Column(PG_UUID(as_uuid=True), nullable=False)
 
 # model representing a prompt data
 class PromptDocumentItem(BaseModel):    
