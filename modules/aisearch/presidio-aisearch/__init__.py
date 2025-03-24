@@ -1,1 +1,1 @@
-from .main import AzureVectorSearch
+from .main import AisearchVectorSearch

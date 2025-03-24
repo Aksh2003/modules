@@ -3,7 +3,7 @@ from azure.search.documents.models import VectorizedQuery
 from azure.search.documents import SearchClient
 from azure.core.credentials import AzureKeyCredential
 
-class AzureVectorSearch():
+class AisearchVectorSearch():
     def __init__(self, config):
         self.config = config
 
