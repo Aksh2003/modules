@@ -37,7 +37,6 @@ python3 setup.py sdist bdist_wheel
 TWINE_PASSWORD=<PERSONAL_ACCESS_TOKEN> TWINE_USERNAME=gitlab-ci-token python -m twine upload --repository-url https://gitlab.presidio.com/api/v4/projects/<PROJECT_ID>/packages/pypi dist/*
 ```
 
-
 ## Publish from GitLab
 
 ### 1. Deploy & Publish Package:
