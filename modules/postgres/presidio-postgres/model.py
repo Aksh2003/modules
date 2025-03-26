@@ -112,6 +112,15 @@ class PromptContent(Base):
     updated_at = Column(TIMESTAMP, default=func.now(), onupdate=func.now())
     updated_by = Column(String(100), nullable=True)
 
+class QuickLinks(Base):
+    __tablename__ = "quick_links"
+
+    id = Column(PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(String(100), nullable=False)
+    link_title = Column(String(100), nullable=False)
+    link_description = Column(String(100), nullable=False)
+    prompt = Column(String(100), nullable=False)
+
 class ClientItem(Base):
     __tablename__ = "clients"
  
@@ -144,4 +153,9 @@ class PromptDocumentResponse(BaseModel):
     data: list[PromptDocumentItem] = Field(default=None)
     message: Optional[str] = Field(default=None)
 
-
+class QuickLinkItem(BaseModel):    
+    id: str
+    user_id: str = Field(validation_alias=AliasChoices("user_id", "userId"), serialization_alias="userId")
+    link_title: str = Field(validation_alias=AliasChoices("link_title", "linkTitle"), serialization_alias="linkTitle")
+    link_description: str = Field(validation_alias=AliasChoices("link_description", "linkDescription"), serialization_alias="linkDescription")
+    prompt: str = Field(validation_alias=AliasChoices("prompt", "prompt"), serialization_alias="prompt")
