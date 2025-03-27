@@ -8,12 +8,10 @@ import os
 def _connect(config):
     """Establish connection to Azure Blob Storage."""
     try:
-        connection_string = os.getenv("AZURE_STORAGE_CONNECTION_STRING")
 
         if isinstance(config, dict):
+            connection_string = config.get("connection_string", "")
             container_name = config.get("container_name", "")
-            if not connection_string:
-                connection_string = config.get("connection_string", "")
 
         if not connection_string or not container_name:
             raise HTTPException(status_code=400, detail="Missing required parameters: connection_string or container_name")
