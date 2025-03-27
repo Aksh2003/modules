@@ -3,7 +3,7 @@ from sqlalchemy import create_engine, desc, asc
 from datetime import datetime
 import uuid
 from typing import List
-from .model import ClientItem, PromptContent, PromptDocumentItem, ChatContent, ChatSession, ConversationDocumentItem, UserChat, ChatDocumentItem, ResponseMetadata, UserQuestion, LLMAnswer
+from .model import ClientItem, PromptContent, PromptDocumentItem, ChatContent, ChatSession, ConversationDocumentItem, UserChat, ChatDocumentItem, ResponseMetadata, UserQuestion, LLMAnswer, QuickLinks
 from .helper import map_to_promptDocumentItem, get_current_datetime_utc, get_timestring,get_current_datetime_utc, format_timestamp_for_db
 
 class PostgresDBService:
@@ -393,6 +393,105 @@ class PostgresDBService:
             return result
             
         except Exception as err:
+            raise err
+        finally:
+            session.close()
+
+    def get_quick_links_by_userid(self, userid: str):
+        """Fetch all quick links for a given user ID."""
+        session = self.sessionlocal()
+        try:
+            result = session.query(QuickLinks).filter(QuickLinks.user_id == userid).all()
+            quick_links = []
+            for link in result:
+                quick_links.append({
+                    "id": str(link.id),
+                    "userId": link.user_id,
+                    "linkTitle": link.link_title,
+                    "linkDescription": link.link_description,
+                    "prompt": link.prompt
+                })
+            return quick_links
+        except Exception as err:
+            raise err
+        finally:
+            session.close()
+
+    def get_quick_link_by_linkid(self, link_id: str):
+        """Fetch a quick link by its ID."""
+        session = self.sessionlocal()
+        try:
+            result = session.query(QuickLinks).filter(QuickLinks.id == uuid.UUID(link_id)).first()
+            if result:
+                return {
+                    "id": str(result.id),
+                    "userId": result.user_id,
+                    "linkTitle": result.link_title,
+                    "linkDescription": result.link_description,
+                    "prompt": result.prompt
+                }
+            return None
+        except Exception as err:
+            raise err
+        finally:
+            session.close()
+
+    def update_quick_link(self, link_id: str, data: dict):
+        """Update a quick link by its ID."""
+        session = self.sessionlocal()
+        try:
+            quick_link = session.query(QuickLinks).filter(QuickLinks.id == uuid.UUID(link_id)).first()
+            if not quick_link:
+                return None
+            
+            if "linkTitle" in data:
+                quick_link.link_title = data["linkTitle"]
+            if "linkDescription" in data:
+                quick_link.link_description = data["linkDescription"]
+            if "prompt" in data:
+                quick_link.prompt = data["prompt"]
+
+            session.commit()
+            session.refresh(quick_link)
+
+            return {
+                "id": str(quick_link.id),
+                "userId": quick_link.user_id,
+                "linkTitle": quick_link.link_title,
+                "linkDescription": quick_link.link_description,
+                "prompt": quick_link.prompt
+            }
+        except Exception as err:
+            session.rollback()
+            raise err
+        finally:
+            session.close()
+
+    def create_quick_link(self, data: dict):
+        """Create a new quick link."""
+        session = self.sessionlocal()
+        try:
+            quick_link = QuickLinks(
+                id=uuid.uuid4(),
+                user_id=data["userId"],
+                link_title=data["linkTitle"],
+                link_description=data["linkDescription"],
+                prompt=data["prompt"]
+            )
+            
+            session.add(quick_link)
+            session.commit()
+            session.refresh(quick_link)
+
+            return {
+                "id": str(quick_link.id),
+                "userId": quick_link.user_id,
+                "linkTitle": quick_link.link_title,
+                "linkDescription": quick_link.link_description,
+                "prompt": quick_link.prompt
+            }
+        except Exception as err:
+            session.rollback()
             raise err
         finally:
             session.close()
