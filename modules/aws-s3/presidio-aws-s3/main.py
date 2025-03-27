@@ -1,43 +1,19 @@
 from typing import Any, Dict, List, Optional, Tuple
-from aiohttp import ClientError
 import boto3
-from botocore.exceptions import NoCredentialsError, BotoCoreError, ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import UploadFile, HTTPException
 import io
 
-def _connect(config):
+def _connect():
     """Establish a connection to AWS S3."""
     try:
-        if isinstance(config, dict):
-            session = boto3.Session()
-            credentials = session.get_credentials()
-
-            if credentials is None:
-                return boto3.client(
-                    "s3",
-                    aws_access_key_id=config.get("access_key_id", ""),
-                    aws_secret_access_key=config.get("secret_access_key", ""),
-                    aws_session_token=config.get("session_token", ""),
-                )
-            else:
-                return boto3.client(
-                    "s3",
-                    aws_access_key_id=credentials.access_key,
-                    aws_secret_access_key=credentials.secret_key,
-                    aws_session_token=credentials.token,
-                )
-    except NoCredentialsError:
-        raise HTTPException(status_code=401, detail="AWS credentials not found")
+        return boto3.client("s3")
     except BotoCoreError as e:
         raise HTTPException(status_code=500, detail=f"Error initializing S3 client: {str(e)}")
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Unexpected error: {str(e)}")
 
-def _list_objects(s3_client, bucket_name: str, prefix: Optional[str] = None, extensions: Optional[List[str]] = None) -> List[Dict[str, Any]]:
+def _list_objects(s3_client, bucket_name: str, prefix: Optional[str] = None) -> List[Dict[str, Any]]:
     """Lists allowed objects in the S3 bucket."""
-    if extensions is None:
-        extensions = {"pdf", "docx", "xlsx", "zip", "txt", "csv", "log"}
-
+    extensions = {"pdf", "docx", "xlsx", "zip", "txt", "csv", "log"}
     try:
         paginator = s3_client.get_paginator("list_objects_v2")
         page_iterator = paginator.paginate(Bucket=bucket_name, Prefix=prefix or "")
@@ -88,7 +64,7 @@ def _download_object(s3_client, bucket_name: str, object_key: str) -> Tuple[str,
 def retrieve_files(config) -> List[UploadFile]:
     """Retrieve files from AWS S3."""
     try:
-        s3_client = _connect(config)
+        s3_client = _connect()
         if isinstance(config, dict):
             objects = _list_objects(s3_client, config.get("bucket_name", ""), config.get("prefix", ""))
         files = []
