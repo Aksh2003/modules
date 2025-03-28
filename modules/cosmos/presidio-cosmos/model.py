@@ -51,6 +51,7 @@ class PromptDocumentItem(BaseModel):
     version_id: str = Field(validation_alias=AliasChoices("version_id", "versionId"), serialization_alias="versionId")
     version_name: str = Field(validation_alias=AliasChoices("version_name", "versionName"), serialization_alias="versionName")
     prompt_name: str = Field(validation_alias=AliasChoices("prompt_name", "promptName"), serialization_alias="promptName")
+    prompt_type: str = Field(validation_alias=AliasChoices("prompt_type", "promptType"), serialization_alias="promptType")
     prompt_value: str = Field(validation_alias=AliasChoices("prompt_value", "promptValue"), serialization_alias="promptValue")
     is_current: bool = Field(validation_alias=AliasChoices("is_current", "isCurrent"), serialization_alias="isCurrent")
     created_at: str = Field(validation_alias=AliasChoices("created_at", "createdAt"), serialization_alias="createdAt")

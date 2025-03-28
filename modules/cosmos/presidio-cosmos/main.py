@@ -87,10 +87,11 @@ class CosmosDBService:
         except CosmosHttpResponseError as e:
             return {"status": "failed", "message": "Database error occurred"}
 
-    def get_prompts(self, limit: int = None, offset: int = 0):
+    def get_prompts(self, user_email:str, limit: int = None, offset: int = 0):
         """Fetch prompts with pagination."""
         result = list(self.container.query_items(
-        query=f"SELECT * FROM c",
+        query=f"SELECT * FROM c WHERE c.createdBy = @userEmail",
+        parameters=[{"name": "@userEmail", "value": user_email}],
         enable_cross_partition_query=True
         ))
         return [PromptDocumentItem(**item).model_dump() for item in result]
@@ -170,6 +171,21 @@ class CosmosDBService:
             enable_cross_partition_query=True
         ))
         if(len(result)>0):
+            return result[0]
+        else:
+            return None
+        
+    def get_active_prompt_for_user(self, promptName: str, user_email:str):
+        query = f"SELECT * FROM c WHERE c.promptName = @promptName AND c.isCurrent = true AND c.createdBy = @userEmail"
+        result = list(self.container.query_items(
+            query=query,
+            parameters=[
+            {"name": "@promptName", "value": promptName},
+            {"name": "@userEmail", "value": user_email}
+            ],
+            enable_cross_partition_query=True
+        ))
+        if len(result) > 0:
             return result[0]
         else:
             return None
