@@ -251,11 +251,15 @@ class PostgresDBService:
         finally:
             session.close()
 
-    def get_prompts(self, limit: int = None, offset: int = 0):
-        """Fetch prompts with pagination."""
+    def get_prompts(self, user_email: str, limit: int = None, offset: int = 0):
+        """Fetch prompts with pagination and filter by user_email."""
         session = self.sessionlocal()
         try:
-            query = session.query(PromptContent).order_by(PromptContent.updated_at.desc())
+            query = (
+                session.query(PromptContent)
+                .filter(PromptContent.created_by == user_email)
+                .order_by(PromptContent.updated_at.desc())
+            )
             if limit:
                 query = query.offset(offset).limit(limit)
             result = query.all()
@@ -367,6 +371,28 @@ class PostgresDBService:
         finally:
             session.close()
 
+    def get_active_prompt_for_user(self, prompt_name: str, user_email:str):
+
+        session = self.sessionlocal()
+        try:
+            prompt = (
+                session.query(PromptContent)
+                .filter(
+                    PromptContent.prompt_name == prompt_name, 
+                    PromptContent.is_current == True, 
+                    PromptContent.created_by == user_email
+                )
+                .first()
+            )
+            if prompt:
+                prompt = map_to_promptDocumentItem(prompt)
+                return prompt.model_dump()
+            return None
+        except Exception as err:
+            raise err
+        finally:
+            session.close()
+            
     def get_active_prompt(self, prompt_name: str):
 
         session = self.sessionlocal()
