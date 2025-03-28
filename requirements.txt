@@ -2,3 +2,10 @@ wheel
 twine
 setuptools
 setuptools_scm
+pytest
+aiohttp
+bs4
+pytest-asyncio
+beautifulsoup4
+pytest-cov
+openpyxl

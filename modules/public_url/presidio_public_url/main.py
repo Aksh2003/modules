@@ -124,4 +124,3 @@ class PresidioUrl:
                     valid_results.append(result)
             
             return valid_results
-    
