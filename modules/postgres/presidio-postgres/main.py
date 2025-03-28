@@ -229,6 +229,7 @@ class PostgresDBService:
                 version_id=prompt.version_id,
                 version_name = prompt.version_name,
                 prompt_name=prompt.prompt_name,
+                prompt_type=prompt.prompt_type,
                 prompt_value=prompt.prompt_value,
                 is_current=prompt.is_current,
                 created_at=prompt.created_at,

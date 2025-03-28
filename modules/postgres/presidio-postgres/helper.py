@@ -44,6 +44,7 @@ def map_to_promptDocumentItem(item: PromptContent) -> PromptDocumentItem:
         version_id=item.version_id,
         version_name = str(item.version_name),
         prompt_name=item.prompt_name,
+        prompt_type=item.prompt_type,
         prompt_value=item.prompt_value,
         is_current=item.is_current,
         created_at=str(item.created_at),
