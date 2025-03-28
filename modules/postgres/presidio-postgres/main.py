@@ -445,6 +445,8 @@ class PostgresDBService:
             if not quick_link:
                 return None
             
+            if "userId" in data:
+                quick_link.user_id = data["userId"]
             if "linkTitle" in data:
                 quick_link.link_title = data["linkTitle"]
             if "linkDescription" in data:
