@@ -2,6 +2,7 @@ from azure.cosmos import CosmosClient
 from azure.cosmos.exceptions import CosmosResourceNotFoundError, CosmosHttpResponseError
 from .model import PromptDocumentItem, ChatDocumentItem, ConversationDocumentItem, UserChat
 from .helper import get_current_datetime_utc, get_timestring
+from uuid import uuid4
 
 class CosmosDBService:
     """Service to handle chat history operations in CosmosDB."""

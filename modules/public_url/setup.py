@@ -1,7 +1,7 @@
 from setuptools import setup, find_packages
 
 setup(
-   name="presidio-public-url",
+   name="presidio-publicurl",
    author="Presidio",
    description="Private Python library to retreive data from public url",
    packages=find_packages(),

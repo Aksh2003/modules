@@ -19,7 +19,8 @@ def _connect(config):
         blob_service_client = BlobServiceClient.from_connection_string(connection_string)
 
         return blob_service_client.get_container_client(container_name)
-
+    # except HTTPException:
+    #     raise
     except ResourceNotFoundError:
         raise HTTPException(status_code=404, detail=f"Container '{container_name}' not found")
     except ServiceRequestError:
