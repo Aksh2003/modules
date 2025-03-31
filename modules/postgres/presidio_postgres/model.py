@@ -121,7 +121,8 @@ class QuickLinks(Base):
     link_title = Column(String(100), nullable=False)
     link_description = Column(String(100), nullable=False)
     prompt = Column(String(100), nullable=False)
-
+    created_at=Column(TIMESTAMP, default=func.now())
+    created_by = Column(String(100), nullable=True)
 class ClientItem(Base):
     __tablename__ = "clients"
  
@@ -161,3 +162,6 @@ class QuickLinkItem(BaseModel):
     link_title: str = Field(validation_alias=AliasChoices("link_title", "linkTitle"), serialization_alias="linkTitle")
     link_description: str = Field(validation_alias=AliasChoices("link_description", "linkDescription"), serialization_alias="linkDescription")
     prompt: str = Field(validation_alias=AliasChoices("prompt", "prompt"), serialization_alias="prompt")
+    created_at: str = Field(validation_alias=AliasChoices("created_at", "createdAt"), serialization_alias="createdAt")
+    created_by: str = Field(validation_alias=AliasChoices("created_by", "createdBy"), serialization_alias="createdBy")
+

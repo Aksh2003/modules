@@ -436,7 +436,9 @@ class PostgresDBService:
                     "userId": link.user_id,
                     "linkTitle": link.link_title,
                     "linkDescription": link.link_description,
-                    "prompt": link.prompt
+                    "prompt": link.prompt,
+                    "createdAt":str(link.created_at),
+                    "createdBy":str(link.created_by),
                 })
             return quick_links
         except Exception as err:
@@ -455,7 +457,9 @@ class PostgresDBService:
                     "userId": result.user_id,
                     "linkTitle": result.link_title,
                     "linkDescription": result.link_description,
-                    "prompt": result.prompt
+                    "prompt": result.prompt,
+                    "createdAt":str(result.created_at),
+                    "createdBy":str(result.created_by),
                 }
             return None
         except Exception as err:
@@ -479,6 +483,10 @@ class PostgresDBService:
                 quick_link.link_description = data["linkDescription"]
             if "prompt" in data:
                 quick_link.prompt = data["prompt"]
+            if "createdAt" in data:
+                quick_link.created_at=data["createdAt"]
+            if "createdBy" in data:
+                quick_link.created_by=data["createdBy"]
 
             session.commit()
             session.refresh(quick_link)
@@ -488,7 +496,9 @@ class PostgresDBService:
                 "userId": quick_link.user_id,
                 "linkTitle": quick_link.link_title,
                 "linkDescription": quick_link.link_description,
-                "prompt": quick_link.prompt
+                "prompt": quick_link.prompt,
+                "createdAt":str(quick_link.created_at),
+                "createdBy":str(quick_link.created_by),
             }
         except Exception as err:
             session.rollback()
@@ -505,7 +515,9 @@ class PostgresDBService:
                 user_id=data["userId"],
                 link_title=data["linkTitle"],
                 link_description=data["linkDescription"],
-                prompt=data["prompt"]
+                prompt=data["prompt"],
+                created_at=data["createdAt"],
+                created_by=data["createdBy"]
             )
             
             session.add(quick_link)
@@ -517,7 +529,9 @@ class PostgresDBService:
                 "userId": quick_link.user_id,
                 "linkTitle": quick_link.link_title,
                 "linkDescription": quick_link.link_description,
-                "prompt": quick_link.prompt
+                "prompt": quick_link.prompt,
+                "createdAt":str(quick_link.created_at),
+                "createdBy":str(quick_link.created_by),
             }
         except Exception as err:
             session.rollback()
