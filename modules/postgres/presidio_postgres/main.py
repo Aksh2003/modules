@@ -3,9 +3,8 @@ from sqlalchemy import create_engine, desc, asc
 from datetime import datetime
 import uuid
 from typing import List
-from .model import ClientItem, PromptContent, PromptDocumentItem, ChatContent, ChatSession, ConversationDocumentItem, UserChat, ChatDocumentItem, ResponseMetadata, UserQuestion, LLMAnswer, QuickLinks
-from .helper import map_to_promptDocumentItem, get_current_datetime_utc, get_timestring,get_current_datetime_utc, format_timestamp_for_db
-
+from .model import PromptContent, PromptDocumentItem, ChatContent, ChatSession, ConversationDocumentItem, UserChat, ChatDocumentItem, ResponseMetadata, UserQuestion, LLMAnswer, QuickLinks, User, Appearance, Users, Client
+from .helper import map_to_promptDocumentItem, get_current_datetime_utc, get_timestring,get_current_datetime_utc, format_timestamp_for_db, hash_password
 class PostgresDBService:
     """Service to handle chat history operations in PostgreSQL."""
 
@@ -410,19 +409,75 @@ class PostgresDBService:
             raise err
         finally:
             session.close()
-
-
     def get_client_by_id(self, client_id: str):
         """Fetch a client by client ID."""
         session = self.sessionlocal()
         try:
-            result = session.query(ClientItem).filter(ClientItem.client_id == client_id).first()
-            return result
+            result = session.query(Client).filter(Client.client_id == client_id).first()
+            if result:
+                return result
+            else:
+                raise ValueError(f"Client with ID {client_id} not found")
             
         except Exception as err:
             raise err
         finally:
             session.close()
+    
+    def get_user_by_email(self, user_email: str):
+        """Fetch a user by email."""
+        session = self.sessionlocal()
+        try:
+            user = session.query(User).filter(User.email == user_email).first()
+            return user
+
+        except Exception as err:
+            raise err
+        
+        finally:
+            session.close()
+        
+    def create_client_user(self,client_id:str, client_name: str, appearance: Appearance, light_theme_logo: bytes, dark_theme_logo: bytes, embedding_llm_provider: str, vectordb_type: str, chat_llm_provider: str, users: List[Users]):
+        session = self.sessionlocal()
+        try:
+            client = Client(
+                        client_id = uuid.UUID(client_id),
+                        client_name = client_name,
+                        theme = appearance.theme,
+                        primary_light_color = appearance.colors.primary_light,
+                        primary_dark_color = appearance.colors.primary_dark,
+                        embedding_llm_provider = embedding_llm_provider,
+                        vectordb_type = vectordb_type,
+                        chat_llm_provider = chat_llm_provider,
+                        light_theme_logo = light_theme_logo,
+                        dark_theme_logo = dark_theme_logo,
+                        vector_index_name = uuid.UUID(client_id)
+                    )
+            session.add(client)
+            session.flush()
+
+
+            for user in users:
+                user_id = str(uuid.uuid4()) 
+                db_user = User(
+                    user_id = uuid.UUID(user_id),
+                    client_id = client_id,
+                    username = user.username,
+                    email = user.email,
+                    password = hash_password(user.password)
+                )
+                session.add(db_user)
+                session.flush()
+                
+            session.commit()
+            return client.client_id
+
+        except Exception as err:
+            raise err
+        finally:
+            session.close()
+
+    
 
     def get_quick_links_by_userid(self, userid: str):
         """Fetch all quick links for a given user ID."""
@@ -446,7 +501,7 @@ class PostgresDBService:
         finally:
             session.close()
 
-    def get_quick_link_by_linkid(self, link_id: str):
+    def get_quick_link_by_linkid(self, link_id: str, user_id: str):
         """Fetch a quick link by its ID."""
         session = self.sessionlocal()
         try:
@@ -467,7 +522,7 @@ class PostgresDBService:
         finally:
             session.close()
 
-    def update_quick_link(self, link_id: str, data: dict):
+    def update_quick_link(self, link_id: str, user_id:str, data: dict):
         """Update a quick link by its ID."""
         session = self.sessionlocal()
         try:

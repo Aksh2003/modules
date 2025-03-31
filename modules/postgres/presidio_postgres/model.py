@@ -7,7 +7,7 @@ from sqlalchemy.orm import relationship
 import uuid
 from typing import Optional
 from pydantic import BaseModel, Field, AliasChoices
-
+from typing import Literal
 
 Base = declarative_base()
 
@@ -87,6 +87,10 @@ class ChatDocumentItem(BaseModel):
     last_updated: str = Field(validation_alias=AliasChoices("last_updated", "lastUpdated"), serialization_alias='lastUpdated')
     content: list[ConversationDocumentItem]
 
+class Users(BaseModel):
+    username: str
+    email: str
+    password:str
 
 class UserChat(BaseModel):
     id: str
@@ -123,7 +127,7 @@ class QuickLinks(Base):
     prompt = Column(String(100), nullable=False)
     created_at=Column(TIMESTAMP, default=func.now())
     created_by = Column(String(100), nullable=True)
-class ClientItem(Base):
+class Client(Base):
     __tablename__ = "clients"
  
     client_id = Column(PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -134,9 +138,24 @@ class ClientItem(Base):
     embedding_llm_provider = Column(String(100), nullable=False)
     vectordb_type = Column(String(100), nullable=False)
     chat_llm_provider = Column(String(100), nullable=False)
-    light_theme_logo = Column(LargeBinary, nullable=False)
-    dark_theme_logo = Column(LargeBinary, nullable=False)
+    light_theme_logo = Column(String(100), nullable=False)
+    dark_theme_logo = Column(String(100), nullable=False)
     vector_index_name = Column(PG_UUID(as_uuid=True), nullable=False)
+
+    # One-to-Many Relationship (Client → User)
+    users = relationship("User", back_populates="client", cascade="all, delete-orphan")
+
+class User(Base):
+    __tablename__ = "users"
+ 
+    user_id = Column(PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    client_id = Column(PG_UUID(as_uuid=True), ForeignKey("clients.client_id", ondelete="CASCADE"), nullable=False)
+    username = Column(String(100), nullable=False)
+    email = Column(String(120), nullable=False)
+    password = Column(String(128), nullable=False)
+
+    # Many-to-One Relationship (User → Client)
+    client = relationship("Client", back_populates="users")
 
 # model representing a prompt data
 class PromptDocumentItem(BaseModel):    
@@ -155,6 +174,16 @@ class PromptDocumentItem(BaseModel):
 class PromptDocumentResponse(BaseModel):
     data: list[PromptDocumentItem] = Field(default=None)
     message: Optional[str] = Field(default=None)
+
+
+class Colors(BaseModel):
+    primary_light: str
+    primary_dark: str
+
+class Appearance(BaseModel):
+    theme: Literal["slate", "gray", "zinc", "neutral", "stone"]
+    colors: Colors
+
 
 class QuickLinkItem(BaseModel):    
     id: str
