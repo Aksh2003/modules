@@ -332,6 +332,24 @@ class DynamoDBService:
             
         except Exception as err:
             raise err
+    
+    def get_all_clients(self):
+        """Fetch all clients"""
+        try:
+            response = self.user_client_table.get_item(
+                Key={
+                    'PK': 'CLIENT'
+                }
+            )
+            if 'Item' in response:
+                response = response['Item']
+                clients = ClientItem(**response)
+                return clients
+            else:
+                raise ValueError(f"Error while fetching all clients")
+            
+        except Exception as err:
+            raise err
         
     def get_user_by_email(self, user_email: str):
         """Fetch a user by email."""

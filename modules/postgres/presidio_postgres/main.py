@@ -472,6 +472,15 @@ class PostgresDBService:
         finally:
             session.close()
     
+    def get_all_clients(self):
+        """Fetch all clients"""
+        session = self.sessionlocal()
+        try:
+            clients = session.query(Client).all()
+            return clients
+        except Exception as err:
+            raise err
+    
     def get_user_by_email(self, user_email: str):
         """Fetch a user by email."""
         session = self.sessionlocal()
