@@ -49,6 +49,7 @@ class ChatConversation(UserChat):
 class PromptDocumentItem(BaseModel):    
     id: str
     version_id: str = Field(validation_alias=AliasChoices("version_id", "versionId"), serialization_alias="versionId")
+    user_id: str = Field(validation_alias=AliasChoices("user_id", "userId"), serialization_alias="userId")
     version_name: str = Field(validation_alias=AliasChoices("version_name", "versionName"), serialization_alias="versionName")
     prompt_name: str = Field(validation_alias=AliasChoices("prompt_name", "promptName"), serialization_alias="promptName")
     prompt_type: str = Field(validation_alias=AliasChoices("prompt_type", "promptType"), serialization_alias="promptType")
