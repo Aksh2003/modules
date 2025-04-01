@@ -88,11 +88,11 @@ class CosmosDBService:
         except CosmosHttpResponseError as e:
             return {"status": "failed", "message": "Database error occurred"}
 
-    def get_prompts(self, user_email:str, limit: int = None, offset: int = 0):
+    def get_prompts(self, user_id:str, limit: int = None, offset: int = 0):
         """Fetch prompts with pagination."""
         result = list(self.container.query_items(
-        query=f"SELECT * FROM c WHERE c.createdBy = @userEmail",
-        parameters=[{"name": "@userEmail", "value": user_email}],
+        query=f"SELECT * FROM c WHERE c.userId = @userId",
+        parameters=[{"name": "@userId", "value": user_id}],
         enable_cross_partition_query=True
         ))
         return [PromptDocumentItem(**item).model_dump() for item in result]
@@ -151,12 +151,15 @@ class CosmosDBService:
 
         return [PromptDocumentItem(**item).model_dump() for item in result]
 
-    def get_active_prompt_name(self, promptName: str):
+    def get_active_prompt_name(self, user_id: str, prompt_type:str):
         """Fetch active prompt value."""
-        query = f"SELECT * FROM c WHERE c.promptName = @promptName AND c.isCurrent = true"
+        query = f"SELECT * FROM c WHERE c.user_id = @userId AND c.prompt_type = @promptType AND c.isCurrent = true"
         result = list(self.container.query_items(
             query=query,
-            parameters=[{"name": "@promptName", "value": promptName}],
+            parameters=[
+            {"name": "@userId", "value": user_id},
+            {"name": "@promptType", "value": prompt_type}
+            ],
             enable_cross_partition_query=True
         ))
         if(len(result)>0):
@@ -175,14 +178,33 @@ class CosmosDBService:
             return result[0]
         else:
             return None
+    
+    def get_active_prompts_all_types(self, user_id: str):
+        """Fetch one active prompt for each type for a user."""
+        prompt_types = ["chat", "summary", "contextual-query", "guard-rails"]
+        active_prompts = []
+
+        for prompt_type in prompt_types:
+            query = f"SELECT * FROM c WHERE c.user_id = @userId AND c.prompt_type = @promptType AND c.isCurrent = true"
+            result = list(self.container.query_items(
+                query=query,
+                parameters=[
+                    {"name": "@userId", "value": user_id},
+                    {"name": "@promptType", "value": prompt_type}
+                ],
+                enable_cross_partition_query=True
+            ))
+            if result:
+                active_prompts.append(result[0])
+        return active_prompts
         
-    def get_active_prompt_for_user(self, promptName: str, user_email:str):
-        query = f"SELECT * FROM c WHERE c.promptName = @promptName AND c.isCurrent = true AND c.createdBy = @userEmail"
+    def get_active_prompt_for_user(self, promptName: str, user_id:str):
+        query = f"SELECT * FROM c WHERE c.promptName = @promptName AND c.isCurrent = true AND c.userId = @userId"
         result = list(self.container.query_items(
             query=query,
             parameters=[
             {"name": "@promptName", "value": promptName},
-            {"name": "@userEmail", "value": user_email}
+            {"name": "@userId", "value": user_id}
             ],
             enable_cross_partition_query=True
         ))

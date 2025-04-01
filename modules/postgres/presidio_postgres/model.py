@@ -107,6 +107,7 @@ class PromptContent(Base):
  
     id = Column(PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     version_id = Column(String(100), nullable=False)
+    user_id = Column(String(100), nullable=False)
     version_name = Column(String(100), nullable=True)
     prompt_name = Column(String(100),nullable=False)
     prompt_type = Column(String(100),nullable=False)
@@ -161,6 +162,7 @@ class User(Base):
 class PromptDocumentItem(BaseModel):    
     id: str
     version_id: str = Field(validation_alias=AliasChoices("version_id", "versionId"), serialization_alias="versionId")
+    user_id: str = Field(validation_alias=AliasChoices("user_id", "userId"), serialization_alias="userId")
     version_name: str = Field(validation_alias=AliasChoices("version_name", "versionName"), serialization_alias="versionName")
     prompt_name: str = Field(validation_alias=AliasChoices("prompt_name", "promptName"), serialization_alias="promptName")
     prompt_type: str = Field(validation_alias=AliasChoices("prompt_type", "promptType"), serialization_alias="promptType")

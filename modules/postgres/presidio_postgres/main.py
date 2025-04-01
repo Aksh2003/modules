@@ -226,6 +226,7 @@ class PostgresDBService:
             prompt_payload = PromptContent(
                 id=prompt.id,
                 version_id=prompt.version_id,
+                user_id=prompt.user_id,
                 version_name = prompt.version_name,
                 prompt_name=prompt.prompt_name,
                 prompt_type=prompt.prompt_type,
@@ -250,13 +251,13 @@ class PostgresDBService:
         finally:
             session.close()
 
-    def get_prompts(self, user_email: str, limit: int = None, offset: int = 0):
-        """Fetch prompts with pagination and filter by user_email."""
+    def get_prompts(self, user_id: str, limit: int = None, offset: int = 0):
+        """Fetch prompts with pagination and filter by user_id."""
         session = self.sessionlocal()
         try:
             query = (
                 session.query(PromptContent)
-                .filter(PromptContent.created_by == user_email)
+                .filter(PromptContent.user_id == user_id)
                 .order_by(PromptContent.updated_at.desc())
             )
             if limit:
@@ -295,9 +296,12 @@ class PostgresDBService:
 
             # If setting as current, deactivate the existing active prompt with the same name
             if is_current:
-                active_prompt = session.query(PromptContent).filter_by(prompt_name=prompt_session.prompt_name, is_current=True).first()
+                # Deactivate all other prompts of the same type
+                active_prompts = session.query(PromptContent).filter(
+                    (PromptContent.prompt_type == prompt_session.prompt_type)
+                ).all()
                 
-                if active_prompt:
+                for active_prompt in active_prompts:
                     active_prompt.is_current = False
                     session.add(active_prompt)
             
@@ -314,7 +318,6 @@ class PostgresDBService:
         except Exception as err:
             session.rollback()
             raise err
-
         finally:
             session.close()
 
@@ -356,12 +359,17 @@ class PostgresDBService:
         finally:
             session.close()
 
-    def get_active_prompt_name(self, prompt_name: str):
+    def get_active_prompt_name(self, user_id: str, prompt_type: str):
+        """Fetch active prompt value."""
         session = self.sessionlocal()
         try:
             prompt = (
                 session.query(PromptContent)
-                .filter(PromptContent.prompt_name == prompt_name, PromptContent.is_current == True)
+                .filter(
+                    PromptContent.user_id == user_id,
+                    PromptContent.prompt_type == prompt_type,
+                    PromptContent.is_current == True
+                )
                 .first()
             )
             return prompt.prompt_value if prompt else {}
@@ -370,7 +378,7 @@ class PostgresDBService:
         finally:
             session.close()
 
-    def get_active_prompt_for_user(self, prompt_name: str, user_email:str):
+    def get_active_prompt_for_user(self, prompt_name: str, user_id:str):
 
         session = self.sessionlocal()
         try:
@@ -379,7 +387,7 @@ class PostgresDBService:
                 .filter(
                     PromptContent.prompt_name == prompt_name, 
                     PromptContent.is_current == True, 
-                    PromptContent.created_by == user_email
+                    PromptContent.user_id == user_id
                 )
                 .first()
             )
@@ -409,6 +417,46 @@ class PostgresDBService:
             raise err
         finally:
             session.close()
+
+    def get_active_prompts_all_types(self, user_id: str):
+        """Fetch active prompts for each type for a given user."""
+        session = self.sessionlocal()
+        try:
+            prompt_types = ["chat", "summary", "contextual-query", "guard-rails"]
+            active_prompts = []
+
+            for prompt_type in prompt_types:
+                prompt = (
+                    session.query(PromptContent)
+                    .filter(
+                        PromptContent.user_id == user_id,
+                        PromptContent.prompt_type == prompt_type,
+                        PromptContent.is_current == True
+                    )
+                    .first()
+                )
+                if prompt:
+                    active_prompts.append({
+                        "id": str(prompt.id),
+                        "user_id": prompt.user_id,
+                        "prompt_type": prompt.prompt_type,
+                        "prompt_value": prompt.prompt_value,
+                        "prompt_name": prompt.prompt_name,
+                        "version_id": prompt.version_id,
+                        "version_name": prompt.version_name,
+                        "is_current": prompt.is_current,
+                        "created_at": str(prompt.created_at),
+                        "created_by": str(prompt.created_by),
+                        "updated_at": str(prompt.updated_at),
+                        "updated_by": str(prompt.updated_by)
+                    })
+
+            return active_prompts
+        except Exception as err:
+            raise err
+        finally:
+            session.close()
+
     def get_client_by_id(self, client_id: str):
         """Fetch a client by client ID."""
         session = self.sessionlocal()
