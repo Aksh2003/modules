@@ -113,152 +113,155 @@ class DynamoDBService:
     def create_prompt(self, prompt: PromptDocumentItem):
         """Create a new prompt in PostgreSQL."""
         try:
+
             prompt_dict = prompt.model_dump()
-            prompt_name = prompt_dict["prompt_name"]
+            user_id = prompt_dict["user_id"]
             version_id = prompt_dict["version_id"]
+            prompt_name = prompt_dict["prompt_name"]
+            prompt_type = prompt_dict["prompt_type"]
 
-            # Check if a prompt with the same name and version already exists
-            existing_prompts = self.prompt_table.query(
-                KeyConditionExpression="prompt_name = :name",
-                ExpressionAttributeValues={":name": prompt_name}
-            )["Items"]
+            # Check if a prompt with the same ID exists
+            existing_prompt = self.prompt_table.query(
+            KeyConditionExpression=Key('user_id').eq(user_id),
+            FilterExpression=Attr('prompt_name').eq(prompt_name) & Attr('prompt_type').eq(prompt_type) & Attr('version_id').eq(version_id)
+            )
+
+            if existing_prompt['Items']:
+                return {"status": "failed", "message": "A prompt with the same content already exists."}
             
-            if any(existing_prompt["version_id"] == version_id for existing_prompt in existing_prompts):
-                return {"status": "failed", "message": "A prompt with the same content already exists"}
-
-            # Find and deactivate the currently active prompt
-            active_prompts = [p for p in existing_prompts if p.get("is_current", False)]
+            # Find and deactivate the currently active prompt for the user
+            active_prompts = self.prompt_table.query(
+                KeyConditionExpression=Key("user_id").eq(user_id),
+                FilterExpression=Attr("is_current").eq(True)
+            )["Items"]
             
             for active_prompt in active_prompts:
                 self.prompt_table.update_item(
-                    Key={"prompt_name": prompt_name, "id": active_prompt["id"]},
+                    Key={"user_id": user_id, "id": active_prompt["id"]},
                     UpdateExpression="SET is_current = :false",
                     ExpressionAttributeValues={":false": False}
                 )
 
             # Insert the new prompt
             self.prompt_table.put_item(Item=prompt_dict)
-
             return {"status": "success", "data": prompt_dict, "message": "Prompt created successfully"}
         except Exception as err:
-            return {"status": "failed", "message": "Database error occurred"}
+            return {"status": "failed", "message": f"Database error occurred -> {err}"}
     
     def get_prompts(self, user_id:str, limit: int = None, offset: int = 0):
         """Fetch prompts with pagination."""
         try:
-            scan_kwargs = {
-                "FilterExpression": "user_id = :user_id",
-                "ExpressionAttributeValues": {":user_id": user_id},
-            }
-            
-            response = self.prompt_table.scan(**scan_kwargs)
-            prompts = response.get("Items", [])
-            
-            return prompts
-        except Exception as err:
-            raise err
-
-    def get_prompt_by_id(self, prompt_id: str):
-        """Fetch a prompt by ID."""
-        try:
-            response = self.prompt_table.scan(
-                FilterExpression="id = :id",
-                ExpressionAttributeValues={":id": prompt_id}
+            response = self.prompt_table.query(
+                KeyConditionExpression=Key("user_id").eq(user_id)
             )
-            items = response.get("Items", [])
-            return items[0] if items else None
-                
-        except Exception as err:
-            raise err
-
-    def set_prompt_status(self, prompt_id: str, is_current: bool):
-        """Update prompt status."""
-        try:
-            # Retrieve the prompt by ID
-            prompt = self.get_prompt_by_id(prompt_id)
-
-            if not prompt:
-                return None
-
-            prompt_name = prompt["prompt_name"]
-
-            # If setting as current, deactivate the existing active prompts with the same type
-            if is_current:
-                active_prompts = self.prompt_table.scan(
-                    FilterExpression="prompt_type = :prompt_type AND is_current = :true",
-                    ExpressionAttributeValues={
-                        ":prompt_type": prompt["prompt_type"],
-                        ":true": True
-                    }
-                )["Items"]
-
-                for active_prompt in active_prompts:
-                    self.prompt_table.update_item(
-                        Key={"prompt_name": active_prompt["prompt_name"], "id": active_prompt["id"]},
-                        UpdateExpression="SET is_current = :false",
-                        ExpressionAttributeValues={":false": False}
-                    )
-
-            # Update the current prompt's status
-            self.prompt_table.update_item(
-                Key={"prompt_name": prompt_name, "id": prompt_id},
-                UpdateExpression="SET is_current = :current",
-                ExpressionAttributeValues={":current": is_current}
-            )
-
-            # Return the updated prompt data
-            return self.get_prompt_by_id(prompt_id)
-        except Exception as err:
-            raise err
-
-    def delete_prompt(self, prompt_id: str, prompt_name: str):
-        """Delete a prompt."""
-        try:
-            response = self.prompt_table.delete_item(
-                Key={"prompt_name": prompt_name, "id": prompt_id}
-            )
-            return response
-
-        except Exception as err:
-            raise err
-
-    def get_prompts_by_attributes(self, attribute: str, value: str):
-        """Fetch prompts based on attributes."""
-    
-        try:
-            attribute = "prompt_name" if attribute == "promptName" else "version_id"
-        
-            if attribute == "prompt_name":
-                response = self.prompt_table.query(
-                    KeyConditionExpression="prompt_name = :value",
-                    ExpressionAttributeValues={":value": value}
-                )
-            else:
-                response = self.prompt_table.scan(
-                    FilterExpression=Attr(attribute).eq(value)
-                )
             return response.get("Items", [])
         except Exception as err:
             raise err
 
-    def get_active_prompt_name(self, user_id: str, prompt_type: str):
+    def get_prompt_by_id(self, user_id: str, prompt_id: str):
+        """Fetch a prompt by user ID and prompt ID."""
         try:
-            response = self.prompt_table.query(
-                KeyConditionExpression="prompt_type = :prompt_type",
-                FilterExpression="is_current = :true AND user_id = :user_id",
-                ExpressionAttributeValues={
-                    ":prompt_type": prompt_type,
-                    ":true": True,
-                    ":user_id": user_id
-                }
+            response = self.prompt_table.get_item(
+                Key={"user_id": user_id, "id": prompt_id}
             )
 
-            if response["Items"]:
-                return response["Items"][0]["prompt_value"]
-            
-            return {}
+            # Check if 'Item' exists in the response
+            if "Item" in response:
+                return response["Item"]
+            else:
+                return None
         except Exception as err:
             raise err
+
+    def set_prompt_status(self, user_id: str, prompt_id: str, is_current: bool):
+        """Update prompt status."""
+        try:
+            prompt = self.get_prompt_by_id(user_id, prompt_id)
+            if not prompt:
+                return None
+
+            # If setting as current, deactivate other active prompts for the user
+            if is_current:
+                active_prompts = self.prompt_table.query(
+                    KeyConditionExpression=Key("user_id").eq(user_id),
+                    FilterExpression=Attr("is_current").eq(True) & Attr("prompt_type").eq(prompt["prompt_type"])
+                )["Items"]
+                
+                for active_prompt in active_prompts:
+                    self.prompt_table.update_item(
+                        Key={"user_id": user_id, "id": active_prompt["id"]},
+                        UpdateExpression="SET is_current = :false",
+                        ExpressionAttributeValues={":false": False}
+                    )
+            
+            # Update the prompt's status
+            self.prompt_table.update_item(
+                Key={"user_id": user_id, "id": prompt_id},
+                UpdateExpression="SET is_current = :current",
+                ExpressionAttributeValues={":current": is_current}
+            )
+            return self.get_prompt_by_id(user_id, prompt_id)
+        except Exception as err:
+            raise err
+        
+    def delete_prompt(self, user_id: str, prompt_id: str, prompt_name):
+        """Delete a prompt."""
+        try:
+            self.prompt_table.delete_item(
+                Key={"user_id": user_id, "id": prompt_id}
+            )
+            return {"status": "success", "message": "Prompt deleted successfully"}
+        except Exception as err:
+            raise err
+
+    def get_prompts_by_attributes(self, user_id: str, attribute: str, value: str):
+        """Fetch prompts based on attributes with updated partition and sort keys."""
+        try:
+            attribute_mapping = {"promptId": "prompt_id", "versionId": "version_id"}
+            attribute = attribute_mapping.get(attribute, attribute)
+
+            if attribute == "prompt_id":
+                # Fetching a specific prompt under the given user_id
+                response = self.prompt_table.get_item(
+                    Key={"user_id": user_id, "id": value}
+                )
+                return [response.get("Item")] if "Item" in response else []
+            
+            elif attribute == "user_id":
+                # Fetching all prompts for a given user_id
+                response = self.prompt_table.query(
+                    KeyConditionExpression=Key("user_id").eq(user_id)
+                )
+                return response.get("Items", [])
+            
+            else:
+                # Fetching prompts by filtering based on an attribute
+                response = self.prompt_table.scan(
+                    FilterExpression=Key("user_id").eq(user_id) & Attr(attribute).eq(value)
+                )
+                return response.get("Items", [])
+        
+        except Exception as err:
+            raise err
+    #not used in application
+    # def get_active_prompt_name(self, user_id: str, prompt_type: str):
+    #     try:
+    #         response = self.prompt_table.query(
+    #             KeyConditionExpression="prompt_type = :prompt_type",
+    #             FilterExpression="is_current = :true AND user_id = :user_id",
+    #             ExpressionAttributeValues={
+    #                 ":prompt_type": prompt_type,
+    #                 ":true": True,
+    #                 ":user_id": user_id
+    #             }
+    #         )
+
+    #         if response["Items"]:
+    #             return response["Items"][0]["prompt_value"]
+            
+    #         return {}
+    #     except Exception as err:
+    #         raise err
 
     def get_active_prompt_for_user(self, prompt_name: str, user_id:str):
         try:
@@ -276,20 +279,17 @@ class DynamoDBService:
         except Exception as err:
             raise err
 
-    def get_active_prompt(self, prompt_name: str):
-        try:
-            response = self.prompt_table.query(
-                KeyConditionExpression="prompt_name = :name",
-                FilterExpression="is_current = :true",
-                ExpressionAttributeValues={
-                    ":name": prompt_name,
-                    ":true": True
-                }
-            )
-
-            return response["Items"][0] if response["Items"] else None
-        except Exception as err:
-            raise err
+    #not used in application
+    # def get_active_prompt(self, user_id: str, prompt_name:str):
+    #     """Fetch the active prompt for a user."""
+    #     try:
+    #         response = self.prompt_table.query(
+    #             KeyConditionExpression=Key("user_id").eq(user_id),
+    #             FilterExpression=Attr("is_current").eq(True)
+    #         )
+    #         return response["Items"][0] if response["Items"] else None
+    #     except Exception as err:
+    #         raise err
         
     def get_active_prompts_all_types(self, user_id: str):
         """Fetch active prompts of all types for a given user."""
@@ -299,13 +299,8 @@ class DynamoDBService:
 
             for prompt_type in prompt_types:
                 response = self.prompt_table.query(
-                    KeyConditionExpression="user_id = :user_id AND prompt_type = :prompt_type",
-                    FilterExpression="is_current = :true",
-                    ExpressionAttributeValues={
-                        ":user_id": user_id,
-                        ":prompt_type": prompt_type,
-                        ":true": True
-                    }
+                    KeyConditionExpression=Key("user_id").eq(user_id),
+                    FilterExpression=Attr("prompt_type").eq(prompt_type) & Attr("is_current").eq(True)
                 )
                 if response.get("Items"):
                     active_prompts.append(response["Items"][0])
