@@ -11,7 +11,7 @@ class DynamoDBService:
 
     def __init__(self, config):
         """Initialize DynamoDB connection."""
-        dynamodb = boto3.resource('dynamodb')
+        dynamodb = boto3.resource('dynamodb', region_name=config['region'])
         self.chat_table = dynamodb.Table(config['chat_table'])
         self.prompt_table = dynamodb.Table(config['prompt_table'])
         self.user_client_table = dynamodb.Table(config['user_client_table'])
