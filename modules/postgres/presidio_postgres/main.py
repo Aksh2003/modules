@@ -270,7 +270,7 @@ class PostgresDBService:
         finally:
             session.close()
 
-    def get_prompt_by_id(self, prompt_id: str):
+    def get_prompt_by_id(self, user_id:str, prompt_id: str):
         """Fetch a prompt by ID."""
         session = self.sessionlocal()
         try:
@@ -282,7 +282,7 @@ class PostgresDBService:
         finally:
             session.close()
 
-    def set_prompt_status(self, prompt_id: str, is_current: bool):
+    def set_prompt_status(self, user_id:str, prompt_id: str, is_current: bool):
         """Update prompt status."""
 
         session = self.sessionlocal()
@@ -321,7 +321,7 @@ class PostgresDBService:
         finally:
             session.close()
 
-    def delete_prompt(self, prompt_id: str, prompt_name: str):
+    def delete_prompt(self, user_id:str, prompt_id: str, prompt_name: str):
         """Delete a prompt."""
         session = self.sessionlocal()
         try:
@@ -343,7 +343,7 @@ class PostgresDBService:
         finally:
             session.close()
 
-    def get_prompts_by_attributes(self, attribute: str, value: str):
+    def get_prompts_by_attributes(self, user_id:str, attribute: str, value: str):
         """Fetch prompts based on attributes."""
 
         attribute =  "prompt_name" if attribute=="promptName" else "version_id"
@@ -359,24 +359,25 @@ class PostgresDBService:
         finally:
             session.close()
 
-    def get_active_prompt_name(self, user_id: str, prompt_type: str):
-        """Fetch active prompt value."""
-        session = self.sessionlocal()
-        try:
-            prompt = (
-                session.query(PromptContent)
-                .filter(
-                    PromptContent.user_id == user_id,
-                    PromptContent.prompt_type == prompt_type,
-                    PromptContent.is_current == True
-                )
-                .first()
-            )
-            return prompt.prompt_value if prompt else {}
-        except Exception as err:
-            raise err
-        finally:
-            session.close()
+    #not used in application
+    # def get_active_prompt_name(self, user_id: str, prompt_type: str):
+    #     """Fetch active prompt value."""
+    #     session = self.sessionlocal()
+    #     try:
+    #         prompt = (
+    #             session.query(PromptContent)
+    #             .filter(
+    #                 PromptContent.user_id == user_id,
+    #                 PromptContent.prompt_type == prompt_type,
+    #                 PromptContent.is_current == True
+    #             )
+    #             .first()
+    #         )
+    #         return prompt.prompt_value if prompt else {}
+    #     except Exception as err:
+    #         raise err
+    #     finally:
+    #         session.close()
 
     def get_active_prompt_for_user(self, prompt_name: str, user_id:str):
 
@@ -399,24 +400,25 @@ class PostgresDBService:
             raise err
         finally:
             session.close()
-            
-    def get_active_prompt(self, prompt_name: str):
 
-        session = self.sessionlocal()
-        try:
-            prompt = (
-                session.query(PromptContent)
-                .filter(PromptContent.prompt_name == prompt_name, PromptContent.is_current == True)
-                .first()
-            )
-            if prompt:
-                prompt = map_to_promptDocumentItem(prompt)
-                return prompt.model_dump()
-            return None
-        except Exception as err:
-            raise err
-        finally:
-            session.close()
+    #not used in application   
+    # def get_active_prompt(self, user_id:str, prompt_name: str):
+
+    #     session = self.sessionlocal()
+    #     try:
+    #         prompt = (
+    #             session.query(PromptContent)
+    #             .filter(PromptContent.prompt_name == prompt_name, PromptContent.is_current == True)
+    #             .first()
+    #         )
+    #         if prompt:
+    #             prompt = map_to_promptDocumentItem(prompt)
+    #             return prompt.model_dump()
+    #         return None
+    #     except Exception as err:
+    #         raise err
+    #     finally:
+    #         session.close()
 
     def get_active_prompts_all_types(self, user_id: str):
         """Fetch active prompts for each type for a given user."""
