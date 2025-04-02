@@ -331,14 +331,14 @@ class DynamoDBService:
     def get_all_clients(self):
         """Fetch all clients"""
         try:
-            response = self.user_client_table.get_item(
-                Key={
-                    'PK': 'CLIENT'
-                }
-            )
-            if 'Item' in response:
-                response = response['Item']
-                clients = ClientItem(**response)
+            response = self.user_client_table.query(
+                    KeyConditionExpression=Key("PK").eq("CLIENT"),
+                )
+            clients = []
+            if 'Items' in response:
+                responses = response['Items']
+                for response in responses:
+                    clients.append(ClientItem(**response))
                 return clients
             else:
                 raise ValueError(f"Error while fetching all clients")
