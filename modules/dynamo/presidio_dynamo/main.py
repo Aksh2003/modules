@@ -243,25 +243,6 @@ class DynamoDBService:
         
         except Exception as err:
             raise err
-    #not used in application
-    # def get_active_prompt_name(self, user_id: str, prompt_type: str):
-    #     try:
-    #         response = self.prompt_table.query(
-    #             KeyConditionExpression="prompt_type = :prompt_type",
-    #             FilterExpression="is_current = :true AND user_id = :user_id",
-    #             ExpressionAttributeValues={
-    #                 ":prompt_type": prompt_type,
-    #                 ":true": True,
-    #                 ":user_id": user_id
-    #             }
-    #         )
-
-    #         if response["Items"]:
-    #             return response["Items"][0]["prompt_value"]
-            
-    #         return {}
-    #     except Exception as err:
-    #         raise err
 
     def get_active_prompt_for_user(self, prompt_name: str, user_id:str):
         try:
@@ -278,18 +259,6 @@ class DynamoDBService:
             return prompt
         except Exception as err:
             raise err
-
-    #not used in application
-    # def get_active_prompt(self, user_id: str, prompt_name:str):
-    #     """Fetch the active prompt for a user."""
-    #     try:
-    #         response = self.prompt_table.query(
-    #             KeyConditionExpression=Key("user_id").eq(user_id),
-    #             FilterExpression=Attr("is_current").eq(True)
-    #         )
-    #         return response["Items"][0] if response["Items"] else None
-    #     except Exception as err:
-    #         raise err
         
     def get_active_prompts_all_types(self, user_id: str):
         """Fetch active prompts of all types for a given user."""
