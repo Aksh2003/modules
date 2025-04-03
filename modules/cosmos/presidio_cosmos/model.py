@@ -1,3 +1,4 @@
+from typing import Literal
 from pydantic import BaseModel, Field, AliasChoices
 
 # model for representing user query
@@ -60,3 +61,33 @@ class PromptDocumentItem(BaseModel):
     updated_at: str = Field(validation_alias=AliasChoices("updated_at", "updatedAt"), serialization_alias="updatedAt")
     updated_by: str = Field(validation_alias=AliasChoices("updated_by", "updatedBy"), serialization_alias="updatedBy")
 
+class Colors(BaseModel):
+    primary_light: str
+    primary_dark: str
+
+class Appearance(BaseModel):
+    theme: Literal["slate", "gray", "zinc", "neutral", "stone"]
+    colors: Colors
+
+class Client(BaseModel):
+ 
+    client_id:str
+    client_name:str
+    theme : str
+    primary_light_color: str
+    primary_dark_color: str
+    embedding_llm_provider: str
+    vectordb_type: str
+    chat_llm_provider: str
+    light_theme_logo: str
+    dark_theme_logo: str
+    vector_index_name: str
+
+class User(BaseModel):
+    __tablename__ = "users"
+ 
+    user_id: str 
+    client_id : str
+    username: str
+    email: str
+    password: str

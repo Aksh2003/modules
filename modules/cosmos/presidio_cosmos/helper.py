@@ -1,4 +1,8 @@
 from datetime import datetime, timezone, timedelta
+from passlib.hash import bcrypt
+
+def hash_password(password):
+    return bcrypt.hash(password)
 
 def get_timestring(datetime_obj: datetime, exclude_timezone: bool = False) -> str:
     if exclude_timezone:

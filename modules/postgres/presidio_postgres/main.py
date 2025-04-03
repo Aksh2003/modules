@@ -350,7 +350,7 @@ class PostgresDBService:
         
         session = self.sessionlocal()
         try:
-            query = session.query(PromptContent).filter(getattr(PromptContent, attribute) == value)
+            query = session.query(PromptContent).filter(getattr(PromptContent, attribute) == value & PromptContent.user_id == user_id)
             result = query.all()
             prompts = [map_to_promptDocumentItem(item).model_dump() for item in result]
             return prompts if prompts else None
