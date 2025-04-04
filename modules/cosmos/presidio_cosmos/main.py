@@ -11,20 +11,16 @@ class CosmosDBService:
     def __init__(self, config):
         print("COSMOSDB MODULE")
         self.client = CosmosClient(config["db_url"], credential=config["auth_key"])
-        self.chat_database = self.client.get_database_client(config["chat_db_client_name"])
-        self.chat_container = self.chat_database.get_container_client(config["chat_db_container_client_name"])
-
-        self.prompt_database = self.client.get_database_client(config["prompt_db_client_name"])
-        self.prompt_container = self.prompt_database.get_container_client(config["prompt_db_container_client_name"])
         
-        self.user_database = self.client.get_database_client(config["user_db_client_name"])
-        self.user_container = self.user_database.get_container_client(config["user_db_container_client_name"])
+        # Single database for all containers
+        self.database = self.client.get_database_client(config["db_name"])
         
-        self.client_database = self.client.get_database_client(config["client_db_client_name"])
-        self.client_container = self.client_database.get_container_client(config["client_db_container_client_name"])
-
-        self.quicklink_database = self.client.get_database_client(config["quicklink_db_client_name"])
-        self.quicklink_container = self.quicklink_database.get_container_client(config["quicklink_db_container_name"])
+        # Get all containers from the single database
+        self.chat_container = self.database.get_container_client(config["chat_db_container_client_name"])
+        self.prompt_container = self.database.get_container_client(config["prompt_db_container_client_name"])
+        self.user_container = self.database.get_container_client(config["user_db_container_client_name"])
+        self.client_container = self.database.get_container_client(config["client_db_container_client_name"])
+        self.quicklink_container = self.database.get_container_client(config["quicklink_db_container_name"])
         
         print("CosmosDBService initialized successfully.")
 
