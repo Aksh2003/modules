@@ -259,18 +259,22 @@ class SharepointDataSourceService:
 
                             text = None
                             try:
-                                text = call_function_from_gitlab_module(
+                                extracted_text = call_function_from_gitlab_module(
                                     file=content,
                                     file_type=file_extension[1:], 
                                     gitlab_url=self.gitlab_url,
                                     project_id=self.gitlab_project_id,
                                     access_token=self.gitlab_access_token
                                 )
+                                # Check if extracted_text is None or empty before accessing index
+                                if extracted_text and isinstance(extracted_text, (list, tuple)):
+                                    text = clean_text_for_indexing(extracted_text[0])
+                                elif extracted_text:
+                                    text = clean_text_for_indexing(extracted_text)
                             except Exception as e:
                                 print(f"[GitLab extraction failed] {e}")
                                 text = None
-
-                            text = clean_text_for_indexing(text[0])
+                            
                             if text is not None:
                                 return {
                                     'type': 'document',
@@ -392,13 +396,13 @@ class SharepointDataSourceService:
             'content': page_text,
             'sourceUrl': page_url
         }
-
-        for link in links:
-            if link not in self.visited_urls:
-                if "/SitePages/" in link or link.endswith(".aspx"):
-                    self.get_sharepoint_data(link, max_depth, current_depth + 1)
-                else:
-                    print(f"Skipping non-page link: {link}")
+        if current_depth <= max_depth:
+            for link in links:
+                if link not in self.visited_urls:
+                    if "/SitePages/" in link or link.endswith(".aspx"):
+                        self.get_sharepoint_data(link, max_depth, current_depth + 1)
+                    else:
+                        print(f"Skipping non-page link: {link}")
     
     def get_sharepoint_data(self, start_url, max_depth=3, current_depth=0):
         """"
