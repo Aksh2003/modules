@@ -85,19 +85,6 @@ class CosmosDBService:
             
             if any(existing_prompt.version_id ==  prompt.version_id for existing_prompt in prompts_list_with_current_prompt_name):
                 return {"status": "failed", "message": "A prompt with the same content already exists"}
-            
-            # Deactivate the currently active prompt (if any)
-            query = f"SELECT * FROM c WHERE c.promptName = @promptName AND c.isCurrent = true AND c.promptType = @promptType"
-            result = list(self.prompt_container.query_items(
-                query=query,
-                parameters=[{"name": "@promptName", "value": prompt.prompt_name}, {"name": "@promptType", "value": prompt.prompt_type}],
-                enable_cross_partition_query=True
-            ))
-            active_prompt = result[0] if result else None
-
-            if active_prompt:
-                active_prompt_id = active_prompt['id']
-                self.set_prompt_status(active_prompt['userId'], active_prompt_id,False)
 
             # Insert the new prompt
             self.prompt_container.upsert_item(prompt.model_dump(by_alias=True))
@@ -129,32 +116,28 @@ class CosmosDBService:
         except CosmosResourceNotFoundError:
             return None
 
-    def set_prompt_status(self, user_id:str,prompt_id: str, is_current: bool):
-        """Update prompt status."""
-        #  If setting as current, deactivate the existing active prompt with the same name
+    def set_prompt_status(self, user_id: str, prompt_id: str, is_current: bool):
+        # Retrieve the prompt by ID
+        current_prompt = self.get_prompt_by_id(user_id, prompt_id)
+        if not current_prompt:
+            return {"status": "failed", "message": "Prompt not found"}
+
+        # If setting as current, deactivate all other prompts of the same type
         if(is_current):
-            current_prompt = self.get_prompt_by_id(user_id, prompt_id)
-            active_prompt = self.get_active_prompt(current_prompt['promptName'],current_prompt["promptType"])
-            if(active_prompt):
-                self.set_prompt_status(active_prompt['userId'],active_prompt['id'],False)
-            else:
-                return {"status": "failed", "message": "Atleast one prompt must be active under this category."}
-        # Update the current prompt's status and timestamp
-        query = "SELECT * FROM c WHERE c.id = @id"
-        result = list(self.prompt_container.query_items(
-            query=query,
-            parameters=[{"name": "@id", "value": prompt_id}],
-            enable_cross_partition_query=True
-        ))
+            query = f"SELECT * FROM c WHERE c.promptType = @type"
+            active_prompts = list(self.prompt_container.query_items(
+               query=query,
+               parameters=[{"name": "@type", "value": current_prompt["promptType"]}],
+               enable_cross_partition_query=True 
+            ))
+            if active_prompts:
+                for active_prompt in active_prompts:
+                    active_prompt["isCurrent"] = False
+                    self.prompt_container.replace_item(item=active_prompt["id"], body=active_prompt)
 
-        if not result:
-            return None  
-
-        prompt_data = result[0]  
-
-        prompt_data["isCurrent"] = is_current
-        
-        updated_item = self.prompt_container.replace_item(item=prompt_data["id"], body=prompt_data)
+        # Set the target prompt's status
+        current_prompt["isCurrent"]  = is_current
+        updated_item = self.prompt_container.replace_item(item=current_prompt["id"], body=current_prompt)
 
         return PromptDocumentItem(**updated_item)
 

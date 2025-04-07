@@ -216,11 +216,6 @@ class PostgresDBService:
             if existing_prompts:
                 if any(existing_prompt.version_id == prompt.version_id for existing_prompt in existing_prompts):
                     return {"status": "failed", "message": "A prompt with the same content already exists"}   
-            # Deactivate the currently active prompt (if any)
-            active_prompt = session.query(PromptContent).filter_by(prompt_name=prompt.prompt_name, is_current=True).first()
-            
-            if active_prompt:
-                self.set_prompt_status(active_prompt.id, False)
 
             # Insert the new prompt
             prompt_payload = PromptContent(
@@ -350,7 +345,7 @@ class PostgresDBService:
         
         session = self.sessionlocal()
         try:
-            query = session.query(PromptContent).filter(getattr(PromptContent, attribute) == value & PromptContent.user_id == user_id)
+            query = session.query(PromptContent).filter((getattr(PromptContent, attribute) == value) & (PromptContent.user_id == user_id))
             result = query.all()
             prompts = [map_to_promptDocumentItem(item).model_dump() for item in result]
             return prompts if prompts else None
