@@ -13,7 +13,7 @@ from azure.search.documents.indexes.models import (
 )
 
 
-class AzureVectorizer:
+class AisearchVectorizer:
     """
     A class to handle vector storage and retrieval in Azure AI Search.
     
@@ -23,7 +23,7 @@ class AzureVectorizer:
     
     def __init__(self, config: dict):
         """
-        Initializes the AzureVectorizer with the given configuration.
+        Initializes the AisearchVectorizer with the given configuration.
         
         :param config: A dictionary containing configuration values for Azure AI Search and OpenAI.
         """
