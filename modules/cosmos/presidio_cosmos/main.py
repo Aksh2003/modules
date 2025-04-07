@@ -379,7 +379,7 @@ class CosmosDBService:
         except CosmosHttpResponseError as err:
             raise Exception(f"Error creating quick link: {err}")
 
-    def update_quick_link(self, link_id: str, data: dict):
+    def update_quick_link(self, link_id: str,  data: dict):
         """Update an existing quick link by its ID and partition key (user_id)."""
         try:
             # Fetch the existing document

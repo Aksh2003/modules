@@ -1,10 +1,10 @@
 from opensearchpy import OpenSearch, RequestsHttpConnection
 from opensearchpy.helpers import bulk
 
-class AwsVectorizer:
+class OpensearchVectorizer:
     def __init__(self, config: dict):
         """
-        Initializes the AwsVectorizer with the given configuration.
+        Initializes the OpensearchVectorizer with the given configuration.
         
         :param config: A dictionary containing configuration values for AWS Open Search.
         """
