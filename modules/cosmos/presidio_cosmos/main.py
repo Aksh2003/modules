@@ -16,11 +16,11 @@ class CosmosDBService:
         self.database = self.client.get_database_client(config["db_name"])
         
         # Get all containers from the single database
-        self.chat_container = self.database.get_container_client(config["chat_db_container_client_name"])
-        self.prompt_container = self.database.get_container_client(config["prompt_db_container_client_name"])
-        self.user_container = self.database.get_container_client(config["user_db_container_client_name"])
-        self.client_container = self.database.get_container_client(config["client_db_container_client_name"])
-        self.quicklink_container = self.database.get_container_client(config["quicklink_db_container_name"])
+        self.chat_container = self.database.get_container_client("chats-container" if config["chat_db_container_client_name"] is None else config["chat_db_container_client_name"])
+        self.prompt_container = self.database.get_container_client("prompts-container" if config["prompt_db_container_client_name"] is None else config["prompt_db_container_client_name"])
+        self.user_container = self.database.get_container_client("users-container" if config["user_db_container_client_name"] is None else config["user_db_container_client_name"])
+        self.client_container = self.database.get_container_client("clients-container" if config["client_db_container_client_name"] is None else config["client_db_container_client_name"])
+        self.quicklink_container = self.database.get_container_client("quicklinks-container" if config["quicklink_db_container_name"] is None else config["quicklink_db_container_name"])
         
         print("CosmosDBService initialized successfully.")
 
@@ -362,11 +362,11 @@ class CosmosDBService:
         except CosmosHttpResponseError as err:
             raise Exception(f"Error creating quick link: {err}")
 
-    def update_quick_link(self, link_id: str, user_id: str, data: dict):
+    def update_quick_link(self, link_id: str,  data: dict):
         """Update an existing quick link by its ID and partition key (user_id)."""
         try:
             # Fetch the existing document
-            existing_item = self.quicklink_container.read_item(item=link_id, partition_key=user_id)
+            existing_item = self.quicklink_container.read_item(item=link_id, partition_key=data["userId"])
 
             # Update only the provided fields
             if "linkTitle" in data:

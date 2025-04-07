@@ -1,12 +1,12 @@
 from setuptools import setup, find_packages
 
 setup(
-   name="presidio-azure-vectorizer",
+   name="presidio-opensearch-vectorizer",
    author="Presidio",
-   description="Private Python library to vectorize texts using azure as cloud provider",
+   description="Private Python library to embed texts using aws as cloud provider",
    packages=find_packages(),
    include_package_data=True,
-   install_requires=["azure-search-documents==11.5.2", "azure-core==1.32.0"],
+   install_requires=["opensearch-py==2.8.0", "requests==2.32.3"],
    classifiers=[],
    python_requires='>=3.0',
    use_scm_version=True,

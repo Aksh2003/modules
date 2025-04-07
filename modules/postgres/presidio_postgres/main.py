@@ -555,11 +555,11 @@ class PostgresDBService:
         finally:
             session.close()
 
-    def get_quick_link_by_linkid(self, link_id: str, user_id: str):
+    def get_quick_link_by_linkid(self, link_id: str, user_id:str):
         """Fetch a quick link by its ID."""
         session = self.sessionlocal()
         try:
-            result = session.query(QuickLinks).filter(QuickLinks.id == uuid.UUID(link_id)).first()
+            result = session.query(QuickLinks).filter(QuickLinks.id == uuid.UUID(link_id) and QuickLinks.user_id== uuid.UUID(user_id)).first()
             if result:
                 return {
                     "id": str(result.id),
@@ -576,7 +576,7 @@ class PostgresDBService:
         finally:
             session.close()
 
-    def update_quick_link(self, link_id: str, user_id:str, data: dict):
+    def update_quick_link(self, link_id: str, data: dict):
         """Update a quick link by its ID."""
         session = self.sessionlocal()
         try:
