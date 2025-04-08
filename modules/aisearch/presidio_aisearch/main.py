@@ -33,7 +33,7 @@ class AisearchVectorSearch():
                 {
                     "id":item["id"],
                     "content":item["content"],
-                    "metadata":item["metadata"],
+                    "metadata":item.get("metadata",{}),
                     "score":item.get("@search.score", 0.0),
                 } for item in result
             ]
