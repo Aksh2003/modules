@@ -32,19 +32,23 @@ class AzureEmbedder:
     
     def embed_chunks(self, chunks):
         """
-        Generate embeddings for a list of text chunks.
+        Generate embeddings for a list of text chunks while preserving metadata.
         """
         chunked_embeddings = []
         valid_chunks = []
 
         for chunk in chunks:
-            if not chunk.strip(): 
+            text = chunk.page_content
+            metadata = chunk.metadata  # Preserve metadata
+
+            if not text.strip(): 
                 continue
+
             try:
-                embedding = self.embed_text(chunk)
+                embedding = self.embed_text(text)
                 if embedding:
                     chunked_embeddings.append(embedding)
-                    valid_chunks.append(chunk)
+                    valid_chunks.append({"text": text, "metadata": metadata})  # Store text with metadata
             except Exception as e:
                 print(f"Error embedding chunk: {e}")
 
