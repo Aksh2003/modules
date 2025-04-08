@@ -169,7 +169,7 @@ class CosmosDBService:
         active_prompts = []
 
         for prompt_type in prompt_types:
-            query = f"SELECT * FROM c WHERE c.user_id = @userId AND c.prompt_type = @promptType AND c.isCurrent = true"
+            query = f"SELECT * FROM c WHERE c.userId = @userId AND c.promptType = @promptType AND c.isCurrent = true"
             result = list(self.prompt_container.query_items(
                 query=query,
                 parameters=[
