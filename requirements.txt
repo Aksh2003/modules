@@ -16,7 +16,7 @@ python-docx
 sqlalchemy
 pydantic
 azure-search-documents
-psycopg2
+psycopg2-binary
 opensearch-py
 boto3
 langchain_openai

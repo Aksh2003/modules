@@ -1,6 +1,7 @@
 from azure.identity import DefaultAzureCredential
 from azure.keyvault.secrets import SecretClient
 from azure.core.exceptions import ResourceNotFoundError
+import json
 
 class SecretStore:
     def __init__(self, keyvault_name, region="eastus"):
@@ -30,11 +31,18 @@ class SecretStore:
             return None
 
     def get_secret(self, secret_name):
-        """Retrieve a secret from Azure Key Vault."""
+        """Retrieve a secret from Azure Key Vault and parse as JSON."""
         try:
             response = self.client.get_secret(secret_name)
-            print(f"Secret '{secret_name}' retrieved: {response.value}")
-            return response.value
+            secret_value = response.value
+            # Try to parse as JSON
+            try:
+                json_value = json.loads(secret_value)
+                return json_value
+            except json.JSONDecodeError:
+                # If not valid JSON, return the original string
+                return secret_value
+                
         except ResourceNotFoundError:
             print(f"Secret '{secret_name}' not found.")
             return None
