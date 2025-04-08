@@ -7,6 +7,8 @@ from azure.search.documents.indexes.models import (
     VectorSearch,
     HnswAlgorithmConfiguration,
     VectorSearchProfile,
+    ComplexField,
+    SimpleField,
     AzureOpenAIVectorizer,
     AzureOpenAIVectorizerParameters,
     SearchIndex
@@ -112,6 +114,15 @@ class AzureVectorizer:
                 type=SearchFieldDataType.Collection(SearchFieldDataType.Single),
                 vector_search_dimensions=1536,
                 vector_search_profile_name="hnswProfile"
+            )
+             ,
+                ComplexField(  # Add metadata as a complex field
+                name="metadata",
+                fields=[
+                    SimpleField(name="filename", type=SearchFieldDataType.String),
+                    SimpleField(name="source", type=SearchFieldDataType.String),
+
+                ]
             )
         ]
 
