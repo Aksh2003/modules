@@ -179,6 +179,9 @@ class CosmosDBService:
                 enable_cross_partition_query=True
             ))
             if result:
+                result[0]["prompt_name"] = result[0].pop("promptName")
+                result[0]["prompt_type"] = result[0].pop("promptType")
+                result[0]["prompt_value"] = result[0].pop("promptValue")
                 active_prompts.append(result[0])
         return active_prompts
         
