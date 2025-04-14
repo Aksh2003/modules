@@ -26,3 +26,4 @@ azure-keyvault-secrets
 requests-aws4auth
 fastapi
 azure-storage-blob
+pinecone
