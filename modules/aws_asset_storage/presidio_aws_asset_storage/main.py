@@ -10,7 +10,7 @@ class AwsAssetStorage:
         self.bucket_name = config['client_logos_s3_bucket_name']
         print("S3 initialized successfully.")
 
-    def upload_to_s3(self, client_id: str, light_theme_logo: bytes, dark_theme_logo: bytes):
+    def upload_logo(self, client_id: str, light_theme_logo: bytes, dark_theme_logo: bytes):
         try:
             
             light_logo_key = f"clients/{client_id}/logos/light_logo.png"
@@ -35,7 +35,7 @@ class AwsAssetStorage:
         except Exception as e:
             raise e
         
-    def generate_presigned_url(self, logo_url: str):
+    def generate_access_url(self, logo_url: str):
         """
         Generate a presigned URL to access an S3 object.
         """
@@ -50,7 +50,7 @@ class AwsAssetStorage:
             raise Exception(f"Error generating presigned URL: {e}")
         
         return response
-    def upload_file_to_s3(self, client_id: str, file_name: str, file_content: bytes, content_type: str):
+    def upload_files(self, client_id: str, file_name: str, file_content: bytes, content_type: str):
         """
         Upload a file (PDF, TXT, or any format) to S3.
         """
