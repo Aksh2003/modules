@@ -50,12 +50,11 @@ class AwsAssetStorage:
             raise Exception(f"Error generating presigned URL: {e}")
         
         return response
-    def upload_files(self, client_id: str, file_name: str, file_content: bytes, content_type: str):
+    def upload_files(self, file_key: str, file_content: bytes, content_type: str):
         """
         Upload a file (PDF, TXT, or any format) to S3.
         """
         try:
-            file_key = f"clients/{client_id}/files/{file_name}"
             self.s3_client.put_object(
                 Bucket=self.bucket_name,
                 Key=file_key,
