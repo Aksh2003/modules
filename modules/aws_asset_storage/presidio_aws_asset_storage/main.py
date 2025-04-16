@@ -7,7 +7,7 @@ class AwsAssetStorage:
     def __init__(self, config):
         """Initialize S3 connection."""
         self.s3_client = boto3.client('s3')
-        self.bucket_name = config['client_logos_s3_bucket_name']
+        self.bucket_name = config['bucket_name']
         print("S3 initialized successfully.")
 
     def upload_logo(self, client_id: str, light_theme_logo: bytes, dark_theme_logo: bytes):

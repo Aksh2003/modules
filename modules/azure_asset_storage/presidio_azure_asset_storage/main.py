@@ -12,8 +12,8 @@ class AzureAssetStorage:
     def __init__(self, config):
         """Initialize Azure Blob connection."""
         try:
-            self.container_name = config["files_container"]
-            connection_string = config["azure_blob_connection_string"]
+            self.container_name = config["container_name"]
+            connection_string = config["connection_string"]
             self.blob_service_client = BlobServiceClient.from_connection_string(connection_string)
             self.container_client = self.blob_service_client.get_container_client(self.container_name)
             print("Azure Blob initialized successfully.")
