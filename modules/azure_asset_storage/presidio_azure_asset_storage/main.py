@@ -65,10 +65,9 @@ class AzureAssetStorage:
         except Exception as e:
             raise Exception(f"Error generating SAS URL: {str(e)}")
 
-    def upload_files(self, client_id: str, file_name: str, file_content: bytes, content_type: str):
+    def upload_files(self, file_key: str, file_content: bytes, content_type: str):
         """Upload a generic file to Azure Blob."""
         try:
-            file_key = f"clients/{client_id}/files/{file_name}"
             blob_client = self.container_client.get_blob_client(file_key)
             blob_client.upload_blob(
                 data=file_content,
@@ -76,6 +75,12 @@ class AzureAssetStorage:
                 content_settings=ContentSettings(content_type=content_type)
             )
 
-            return blob_client.url
+            # Format Azure Blob URL for Azure console
+            account_name = self.blob_service_client.account_name
+            container_name = self.container_client.container_name
+            blob_name = file_key
+            blob_url = f"https://{account_name}.blob.core.windows.net/{container_name}/{blob_name}"
+
+            return blob_url
         except Exception as e:
             raise Exception(f"Error uploading file to Azure Blob: {str(e)}")
