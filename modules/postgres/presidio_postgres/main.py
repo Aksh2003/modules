@@ -1,3 +1,5 @@
+import json
+import re
 from sqlalchemy.orm import sessionmaker, scoped_session
 from sqlalchemy import create_engine, desc, asc
 from datetime import datetime
@@ -31,13 +33,16 @@ class PostgresDBService:
             # Add chat session to the database
             session.add(chat_session)
             session.flush()
+            
 
             # Insert chat contents
+            
             chat_content = ChatContent(
                 chat_id = chat_session.chat_id,
                 query = conversation.query.content,
                 queried_at = format_timestamp_for_db(conversation.query.timestamp),
                 response = conversation.response.content,
+                source_links = json.dumps(conversation.response.sourcelinks),
                 responded_at = format_timestamp_for_db(conversation.response.timestamp),
                 contexts = conversation.response.context,
                 guardrail_response_time_ms = conversation.response.metadata.guardrail_response_time_ms,
@@ -52,6 +57,7 @@ class PostgresDBService:
 
             session.add(chat_content)
             session.commit()
+            print('chat created')
             return chat_session.chat_id
         except Exception as e:
             session.rollback()
@@ -68,6 +74,7 @@ class PostgresDBService:
                 query = conversation.query.content,
                 queried_at = format_timestamp_for_db(conversation.query.timestamp),
                 response = conversation.response.content,
+                source_links = json.dumps(conversation.response.sourcelinks),
                 responded_at = format_timestamp_for_db(conversation.response.timestamp),
                 contexts = conversation.response.context,
                 guardrail_response_time_ms = conversation.response.metadata.guardrail_response_time_ms,
@@ -155,6 +162,7 @@ class PostgresDBService:
                     ChatContent.query, 
                     ChatContent.queried_at, 
                     ChatContent.response, 
+                    ChatContent.source_links,
                     ChatContent.responded_at, 
                     ChatContent.contexts, 
                     ChatContent.guardrail_response_time_ms, 
@@ -187,6 +195,7 @@ class PostgresDBService:
                             vector_search_response_time_ms = item.vector_search_response_time_ms,
                             model_response_time_ms = item.model_response_time_ms,
                             total_response_time_ms = item.total_response_time_ms,
+                            sources=json.loads(item.source_links)["sources"] if item.source_links else None
                         )
                     )
                 )

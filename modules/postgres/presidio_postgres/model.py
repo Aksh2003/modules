@@ -32,6 +32,7 @@ class ChatContent(Base):
     query = Column(Text, nullable=False)
     queried_at = Column(TIMESTAMP, nullable=False)
     response = Column(Text, nullable=False)
+    source_links = Column(Text, nullable=True)
     responded_at = Column(TIMESTAMP, nullable=False)
     contexts = Column(ARRAY(Text), nullable=True)
     guardrail_response_time_ms = Column(REAL, nullable=False)
@@ -64,6 +65,7 @@ class ResponseMetadata(BaseModel):
     vector_search_response_time_ms: float = Field(validation_alias=AliasChoices("vector_search_response_time_ms","vectorSearchResponseTimeMs"), serialization_alias='vectorSearchResponseTimeMs', default=0.0)
     model_response_time_ms: float = Field(validation_alias=AliasChoices("model_response_time_ms","modelResponseTimeMs"), serialization_alias='modelResponseTimeMs', default=0.0)
     total_response_time_ms: float = Field(validation_alias=AliasChoices("total_response_time_ms","totalResponseTimeMs"), serialization_alias='totalResponseTimeMs', default=0.0)
+    sources: Optional[list] = None
 
 # model for representing generated response from LLM
 class LLMAnswer(BaseModel):
@@ -71,6 +73,7 @@ class LLMAnswer(BaseModel):
     timestamp: str
     context: list[str]
     metadata: ResponseMetadata
+    sourcelinks: Optional[dict] = None
 
 
 # model for representing conversation item, which contains user question and response from LLM
