@@ -128,9 +128,10 @@ class QuickLinks(Base):
     user_id = Column(String(100), nullable=False)
     link_title = Column(String(100), nullable=False)
     link_description = Column(String(100), nullable=False)
-    prompt = Column(String(100), nullable=False)
+    prompt = Column(Text, nullable=False)
     created_at=Column(TIMESTAMP, default=func.now())
     created_by = Column(String(100), nullable=True)
+
 class Client(Base):
     __tablename__ = "clients"
  
