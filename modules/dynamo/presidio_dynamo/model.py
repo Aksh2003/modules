@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, AliasChoices
-from typing import Literal
+from typing import Literal, Optional
 
 class ClientItem(BaseModel):
     PK:str
@@ -50,6 +50,7 @@ class ResponseMetadata(BaseModel):
     vector_search_response_time_ms: float = Field(validation_alias=AliasChoices("vector_search_response_time_ms","vectorSearchResponseTimeMs"), serialization_alias='vectorSearchResponseTimeMs', default=0.0)
     model_response_time_ms: float = Field(validation_alias=AliasChoices("model_response_time_ms","modelResponseTimeMs"), serialization_alias='modelResponseTimeMs', default=0.0)
     total_response_time_ms: float = Field(validation_alias=AliasChoices("total_response_time_ms","totalResponseTimeMs"), serialization_alias='totalResponseTimeMs', default=0.0)
+    sources: Optional[list] = None
 
 # model for representing generated response from LLM
 class LLMAnswer(BaseModel):

@@ -4,7 +4,7 @@ from datetime import datetime
 import uuid
 from typing import List
 from .model import ClientItem, PromptDocumentItem, ConversationDocumentItem, Users, ChatDocumentItem, UserItem, Appearance
-from .helper import convert_floats_to_decimal, get_current_datetime_utc, get_timestring, hash_password
+from .helper import convert_floats_to_decimal, get_current_datetime_utc, get_timestring, hash_password, transform_model_data
 
 class DynamoDBService:
     """Service to handle chat history operations in PostgreSQL."""
@@ -21,6 +21,7 @@ class DynamoDBService:
     def create_chat(self, user_id: str, title: str, conversation: ConversationDocumentItem, chat_id: str = None):
         try:
             current_timestamp = datetime.fromisoformat(get_timestring(get_current_datetime_utc(), exclude_timezone=True))
+            content = transform_model_data(conversation)
             
             chat_id = chat_id if chat_id else str(uuid.uuid4())
         
@@ -30,7 +31,7 @@ class DynamoDBService:
                 'title': title,
                 'created_at': str(current_timestamp),
                 'updated_at': str(current_timestamp),
-                'content': [conversation.model_dump(by_alias=True)]  
+                'content': [content.model_dump(by_alias=True)]  
             }
             chat_document = convert_floats_to_decimal(chat_document)
             self.chat_table.put_item(Item=chat_document)
@@ -41,6 +42,7 @@ class DynamoDBService:
     def create_message(self, chat_id: str, user_id: str, conversation: ConversationDocumentItem):
         try:
             response = self.chat_table.get_item(Key={'chat_id': chat_id, 'user_id': user_id})
+            content = transform_model_data(conversation)
         
             if 'Item' not in response:
                 raise ValueError("Chat not found")
@@ -48,7 +50,7 @@ class DynamoDBService:
             chat_document = response['Item']
             
             # Append the new conversation to the content list
-            chat_document['content'].append(conversation.model_dump(by_alias=True))
+            chat_document['content'].append(content.model_dump(by_alias=True))
             chat_document['updated_at'] = str(datetime.now())
             chat_document = convert_floats_to_decimal(chat_document)
             self.chat_table.put_item(Item=chat_document)
