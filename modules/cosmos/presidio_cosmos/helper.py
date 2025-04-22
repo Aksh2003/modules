@@ -39,3 +39,18 @@ def get_current_datetime_utc(second = None, microsecond = None) -> datetime:
 
 def add_days(datetime_obj: datetime, days_to_add: int) -> datetime:
     return datetime_obj + timedelta(days=days_to_add)
+
+
+def transform_model_data(model_data_obj):
+    response = model_data_obj.response
+    sourcelinks = getattr(response, 'sourcelinks', None)
+    if sourcelinks and sourcelinks['sources'] is not None:
+        sources = sourcelinks['sources']
+        updated_metadata = response.metadata.model_copy(update={"sources": sources})
+        updated_response = response.model_copy(update={
+            "metadata": updated_metadata,
+            "sourcelinks": None
+        })
+        updated_model_data = model_data_obj.model_copy(update={"response": updated_response})
+        return updated_model_data
+    return model_data_obj
