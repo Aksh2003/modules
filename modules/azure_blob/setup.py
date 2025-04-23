@@ -6,7 +6,7 @@ setup(
    description="Retrive files from azure blob storage",
    packages=find_packages(),
    include_package_data=True,
-   install_requires=["azure-storage-blob"],
+   install_requires=["azure-identity", "azure-storage-blob"],
    classifiers=[],
    python_requires='>=3.0',
    use_scm_version=True,
