@@ -1,7 +1,7 @@
 from azure.cosmos import CosmosClient
 from azure.cosmos.exceptions import CosmosResourceNotFoundError, CosmosHttpResponseError
 from .model import PromptDocumentItem, ChatDocumentItem, ConversationDocumentItem, UserChat, Appearance, User, Client
-from .helper import get_current_datetime_utc, get_timestring, hash_password
+from .helper import get_current_datetime_utc, get_timestring, hash_password, transform_model_data
 from uuid import uuid4
 from typing import List
 
@@ -26,22 +26,23 @@ class CosmosDBService:
 
     def create_chat(self, user_id: str, title: str, conversation: ConversationDocumentItem, chat_id: str = None):
         chat_id = chat_id if chat_id != None else str(uuid4()) 
-           
+        content = transform_model_data(conversation)
+        
         chat_document = ChatDocumentItem(
             id = chat_id,
             user_id = user_id,
             title = title,
             timestamp = get_timestring(get_current_datetime_utc()),
             last_updated= get_timestring(get_current_datetime_utc()),
-            content = [conversation.model_dump(by_alias=True)]
+            content = [content.model_dump(by_alias=True)]
         )
-
         self.chat_container.upsert_item(body=chat_document.model_dump(by_alias=True))
         return chat_id
     
     def create_message(self, chat_id: str, user_id: str, conversation: ConversationDocumentItem):
         chat_document = self.get_chat(chat_id, user_id)
-        chat_document.content.append(conversation)
+        value = transform_model_data(conversation)
+        chat_document.content.append(value)
         chat_document.last_updated = get_timestring(get_current_datetime_utc())
 
         self.chat_container.upsert_item(chat_document.model_dump(by_alias=True))
