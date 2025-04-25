@@ -20,6 +20,7 @@ class OpensearchVectorSearch():
         try:
             query_vector = kwargs.get('query_vector', None)
             k = kwargs.get('k_nearest', 3)
+            user = kwargs.get('user_name', None)
 
             if not query_vector:
                 return []
@@ -27,10 +28,23 @@ class OpensearchVectorSearch():
             search_query = {
                 "size": k,
                 "query": {
-                    "knn": {
-                        "chunk_vector": {  
-                            "vector": query_vector,  
-                            "k": k  
+                    "bool": {
+                        "must": {
+                            "knn": {
+                                "chunk_vector": {
+                                    "vector": query_vector,
+                                    "k": k
+                                }
+                            }
+                        },
+                        "filter": {
+                            "bool": {
+                                "should": [
+                                    {"match_phrase": {"metadata.permission_user_emails": "All"}},
+                                    {"match_phrase": {"metadata.permission_user_emails": user}}
+                                ],
+                                "minimum_should_match": 1
+                            }
                         }
                     }
                 }
@@ -39,7 +53,7 @@ class OpensearchVectorSearch():
             response = self.client.search(index=self.config["index_name"], body=search_query)
 
             # Normalize the search results using the common model
-            
+
             normalized_results = [
             {
                 "id": doc["_id"],
