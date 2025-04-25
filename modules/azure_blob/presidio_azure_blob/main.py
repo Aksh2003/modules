@@ -3,20 +3,24 @@ from azure.core.exceptions import ResourceNotFoundError, ServiceRequestError, Az
 from azure.storage.blob import BlobServiceClient
 from fastapi import UploadFile, HTTPException
 import io
-from azure.identity import DefaultAzureCredential
+import os
 
 def _connect(config):
-    """Establish connection to Azure Blob Storage using AAD (no connection string)."""
+    """Establish connection to Azure Blob Storage."""
     try:
-        container_name = config.get("container_name", "")
-        account_url = f"https://{config.get("storage_account_name", "")}.blob.core.windows.net"
-        if not container_name or not account_url:
-            raise HTTPException(status_code=400, detail="Missing required parameters: account_url or container_name")
 
-        credential = DefaultAzureCredential()
-        blob_service_client = BlobServiceClient(account_url=account_url, credential=credential)
+        if isinstance(config, dict):
+            connection_string = config.get("connection_string", "")
+            container_name = config.get("container_name", "")
+
+        if not connection_string or not container_name:
+            raise HTTPException(status_code=400, detail="Missing required parameters: connection_string or container_name")
+
+        blob_service_client = BlobServiceClient.from_connection_string(connection_string)
+
         return blob_service_client.get_container_client(container_name)
-
+    # except HTTPException:
+    #     raise
     except ResourceNotFoundError:
         raise HTTPException(status_code=404, detail=f"Container '{container_name}' not found")
     except ServiceRequestError:
