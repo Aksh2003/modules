@@ -1,10 +1,12 @@
 import requests
 import os
 import mimetypes
+import urllib
 from urllib.parse import urlparse, urljoin, unquote, quote_plus, quote
 from bs4 import BeautifulSoup
 from .helper import call_function_from_gitlab_module
 from .utils import clean_text_for_indexing, is_document_url, extract_path, extract_webpart_content
+import re
 
 class SharepointDataSourceService:
     def __init__(self, configs, gitlab_module_details):
@@ -30,6 +32,8 @@ class SharepointDataSourceService:
         self.site_id_cache = {}
         self.visited_urls = set()
         self.document_data = {}
+        self.max_recursive_depth = 3  
+        self.current_recursive_depth = 0  
         
     def get_access_token(self):
         """Get Microsoft Graph API access token using client credentials flow."""
@@ -77,7 +81,7 @@ class SharepointDataSourceService:
         parsed_url = urlparse(sharepoint_url)
         hostname = parsed_url.netloc
         path_parts = parsed_url.path.strip('/').split('/')
-        
+
         if len(path_parts) >= 2:
             # For teams sites: /teams/team-name
             if path_parts[0] == 'teams' and len(path_parts) >= 2:
@@ -206,6 +210,55 @@ class SharepointDataSourceService:
                         if any(x in href for x in ["sharepoint.com", "/sites/", "/teams/"]):
                             full_url = urljoin(base_url, href) if base_url else href
                             links.add(full_url)
+        return list(links)
+
+    def extract_sharepoint_links_from_document(self, document_content, base_url=None):
+        """
+        Extract SharePoint links from document content.
+
+        Args:
+            document_content (str): The text content of the document.
+            base_url (str): Optional base URL (e.g., https://presidio.sharepoint.com)
+
+        Returns:
+            list of str: Unique list of SharePoint links found in the document.
+        """
+        links = set()
+
+        # Step 1: Fix multiline/broken SharePoint URLs
+        def fix_multiline_urls(text):
+            return re.sub(
+                r'https?://(?:[^\s\n]|(?:\n[^\s]))+',
+                lambda m: m.group(0).replace('\n', ''),
+                text
+            )
+
+        fixed_content = fix_multiline_urls(document_content)
+
+        # Step 2: Define patterns for full and relative SharePoint URLs
+        sharepoint_patterns = [
+            r'https?://[^/]+\.sharepoint\.com/[^\s"\'\)\>]+',  # Absolute SharePoint URLs
+            r'/sites/[^\s"\'\)\>]+',                            # Relative site paths
+            r'/teams/[^\s"\'\)\>]+'                             # Teams site paths
+        ]
+
+        # Step 3: Extract and normalize links
+        for pattern in sharepoint_patterns:
+            matches = re.finditer(pattern, fixed_content)
+            for match in matches:
+                href = match.group(0)
+                print("Matched raw link:", href)  # ✅ Debug output
+
+                # Clean trailing punctuation
+                href = re.sub(r'[.,;:"\'\)\>]+$', '', href)
+
+                # Convert relative to absolute if needed
+                if href.startswith('/') and base_url:
+                    full_url = urljoin(base_url, href)
+                else:
+                    full_url = href
+
+                links.add(full_url)
 
         return list(links)
 
@@ -218,7 +271,7 @@ class SharepointDataSourceService:
             document_url (str): The URL of the SharePoint document.
 
         Returns:
-            dict: Document content including title, content, and source URL.
+            dict: Document content including title, content, source URL, and access permissions.
         """
         path = extract_path(document_url)
         filename = os.path.basename(path)
@@ -275,15 +328,33 @@ class SharepointDataSourceService:
                                 print(f"[GitLab extraction failed] {e}")
                                 text = None
                             
+                            # Get permissions for this document
+                            permissions = self.get_document_permissions(site_id, document_url)
+                            
                             if text is not None:
+                                # NEW: Extract SharePoint links from the document content
+                                sharepoint_links = self.extract_sharepoint_links_from_document(
+                                    text, 
+                                    base_url=os.path.dirname(document_url)
+                                )
+                                
+                                # Process found links if we're not at max depth yet
+                                if sharepoint_links and self.current_recursive_depth < self.max_recursive_depth:
+                                    for link in sharepoint_links:
+                                        if link not in self.visited_urls:
+                                            self.get_sharepoint_data(link, self.max_recursive_depth, self.current_recursive_depth + 1)
+                                
                                 return {
                                     'type': 'document',
                                     'subtype': file_extension[1:] if file_extension else 'unknown',
                                     'title': filename,
                                     'content': text,
                                     'contentType': content_type,
-                                    'sourceUrl': document_url
+                                    'sourceUrl': document_url,
+                                    'permissions': permissions,
+                                    'links': sharepoint_links  
                                 }
+        return None
     
     def extract_all_text_from_page(self, response_json):
         """
@@ -372,7 +443,7 @@ class SharepointDataSourceService:
 
     def process_page(self, page_url, response_json, site_id, current_depth, max_depth):
         """
-        Process a SharePoint page JSON response and extract links and text.
+        Process a SharePoint page JSON response and extract links, text, and permissions.
 
         Args:
             page_url (str): The URL of the SharePoint page.
@@ -394,19 +465,23 @@ class SharepointDataSourceService:
             'type': 'page',
             'title': response_json.get("name", ""),
             'content': page_text,
-            'sourceUrl': page_url
+            'sourceUrl': page_url,
+            'links': links
         }
         if current_depth <= max_depth:
             for link in links:
                 if link not in self.visited_urls:
+                    self.get_sharepoint_data(link, max_depth, current_depth + 1)
                     if "/SitePages/" in link or link.endswith(".aspx"):
                         self.get_sharepoint_data(link, max_depth, current_depth + 1)
+                    elif is_document_url(link):  # Also crawl document links
+                        self.get_sharepoint_data(link, max_depth, current_depth + 1)
                     else:
-                        print(f"Skipping non-page link: {link}")
+                        print(f"Skipping non-page, non-document link: {link}")
     
     def get_sharepoint_data(self, start_url, max_depth=3, current_depth=0):
         """"
-        Crawl SharePoint site for documents and pages.
+        Crawl SharePoint site for documents and pages with their permissions.
 
         Args:
             start_url (str): The starting URL to crawl.
@@ -418,7 +493,11 @@ class SharepointDataSourceService:
         """
         if current_depth > max_depth or start_url in self.visited_urls:
             return
-
+        
+        # Store these values for use in other methods
+        self.max_recursive_depth = max_depth
+        self.current_recursive_depth = current_depth
+        
         print(f"Crawling {start_url} at depth {current_depth}")
         self.visited_urls.add(start_url)
 
@@ -427,21 +506,171 @@ class SharepointDataSourceService:
 
             if is_document_url(start_url):
                 doc_data = self.get_document_content(site_id, start_url)
-                self.document_data[start_url] = {
-                    'content': doc_data.get('content'),
-                    'type': doc_data.get('type'),
-                    'title': doc_data.get('title'),
-                    'sourceUrl': doc_data.get('sourceUrl')
-                }
+                if doc_data:
+                    self.document_data[start_url] = {
+                        'content': doc_data.get('content'),
+                        'type': doc_data.get('type'),
+                        'title': doc_data.get('title'),
+                        'sourceUrl': doc_data.get('sourceUrl'),
+                        'permissions': doc_data.get('permissions', {'groups': [], 'users': []}),
+                        'links': doc_data.get('links', [])  # Include the extracted links
+                    }
             else:
                 self.access_token = self.get_access_token()
-                page_id = self.get_page_id_from_url(site_id, start_url, self.access_token)
-                response_json = self.get_sharepoint_page_with_canvas(site_id, page_id, self.access_token)
-
-                if response_json:
-                    self.process_page(start_url, response_json, site_id, current_depth, max_depth)
-
+                try:
+                    page_id = self.get_page_id_from_url(site_id, start_url, self.access_token)
+                    response_json = self.get_sharepoint_page_with_canvas(site_id, page_id, self.access_token)
+                    
+                    if response_json:
+                        # Process the page
+                        self.process_page(start_url, response_json, site_id, current_depth, max_depth)
+                        
+                except Exception as e:
+                    print(f"Error processing page {start_url}: {str(e)}")
+                    # Store minimal information about the page
+                    self.document_data[start_url] = {
+                        'type': 'page',
+                        'title': os.path.basename(urlparse(start_url).path),
+                        'content': f"Failed to fetch page content: {str(e)}",
+                        'sourceUrl': start_url,
+                        'links': []
+                    }
+                    
             return list(self.document_data.values())
 
         except Exception as e:
             print(f"Error crawling {start_url}: {str(e)}")
+
+    def _extract_permission_identities(self, permission_data, permissions_dict):
+        """
+        Extract group and user identities from permission data.
+        
+        Args:
+            permission_data (list): List of permission objects from Graph API
+            permissions_dict (dict): Dictionary to populate with groups and users
+            
+        Returns:
+            None (modifies permissions_dict in place)
+        """
+        for perm in permission_data:
+            grant_to = perm.get('grantedTo', {})
+            
+            # Check if it's a group
+            if 'group' in grant_to:
+                group_info = grant_to['group']
+                group = {
+                    'id': group_info.get('id'),
+                    'name': group_info.get('displayName', 'Unknown Group')
+                }
+                if group not in permissions_dict['groups']:
+                    permissions_dict['groups'].append(group)
+            
+            # Check if it's a user
+            elif 'user' in grant_to:
+                user_info = grant_to['user']
+                user = {
+                    'id': user_info.get('id'),
+                    'email': user_info.get('email', 'Unknown'),
+                    'name': user_info.get('displayName', 'Unknown User')
+                }
+                if user not in permissions_dict['users']:
+                    permissions_dict['users'].append(user)
+                    
+            # If we have a link permission (e.g., "anyone with the link")
+            elif perm.get('link', {}).get('scope') == 'anonymous':
+                anon_access = {
+                    'id': 'anonymous',
+                    'name': 'Anyone with the link'
+                }
+                if anon_access not in permissions_dict['groups']:
+                    permissions_dict['groups'].append(anon_access)
+                    
+            # If we have a direct inheritance from the site or parent
+            elif perm.get('inheritedFrom', {}).get('site'):
+                site_inherit = {
+                    'id': 'site_inheritance',
+                    'name': 'Inherited from site permissions'
+                }
+                if site_inherit not in permissions_dict['groups']:
+                    permissions_dict['groups'].append(site_inherit)
+
+    # Handler for document permissions
+    def get_document_permissions(self, site_id, document_url):
+        """
+        Get permissions for a SharePoint document.
+        
+        Args:
+            site_id (str): The site ID from SharePoint.
+            document_url (str): The URL of the SharePoint document.
+            
+        Returns:
+            dict: Dict containing 'groups' and 'users' who have access to the document.
+        """
+        path = extract_path(document_url)
+        filename = os.path.basename(path)
+        permissions = {
+            'groups': [],
+            'users': []
+        }
+        
+        # First try direct document permission (if we can get the driveItem)
+        try:
+            # Get DriveItem ID first
+            drive_url = f"https://graph.microsoft.com/v1.0/sites/{site_id}/drive/root:/{urllib.parse.quote(path)}"
+            response = requests.get(drive_url, headers=self.get_headers())
+            
+            if response.status_code == 200:
+                drive_item = response.json()
+                item_id = drive_item.get('id')
+                
+                if item_id:
+                    perms_url = f"https://graph.microsoft.com/v1.0/sites/{site_id}/drive/items/{item_id}/permissions"
+                    response = requests.get(perms_url, headers=self.get_headers())
+                    
+                    if response.status_code == 200:
+                        permission_data = response.json().get('value', [])
+                        self._extract_permission_identities(permission_data, permissions)
+                        return permissions
+        except Exception as e:
+            print(f"Error getting direct document permissions: {str(e)}")
+        
+        # If direct permissions fail, try looking at the list item
+        try:
+            # Find document in lists
+            list_url = f"https://graph.microsoft.com/v1.0/sites/{site_id}/lists"
+            response = requests.get(list_url, headers=self.get_headers())
+            
+            if response.status_code == 200:
+                lists = response.json().get('value', [])
+                
+                for lst in lists:
+                    list_id = lst['id']
+                    # Expand list items
+                    items_url = f"https://graph.microsoft.com/v1.0/sites/{site_id}/lists/{list_id}/items?$expand=fields"
+                    response = requests.get(items_url, headers=self.get_headers())
+                    
+                    if response.status_code != 200:
+                        continue
+                        
+                    items = response.json().get('value', [])
+                    
+                    for item in items:
+                        fields = item.get('fields', {})
+                        file_leaf = fields.get('FileLeafRef', '')
+                        
+                        if filename.strip().lower() == file_leaf.strip().lower():
+                            item_id = item['id']
+                            
+                            # Get permissions for this list item
+                            url = f"https://graph.microsoft.com/v1.0/sites/{site_id}/lists/{list_id}/items/{item_id}/driveItem/permissions"
+                            response = requests.get(url, headers=self.get_headers())
+                            
+                            if response.status_code == 200:
+                                permission_data = response.json().get('value', [])
+                                self._extract_permission_identities(permission_data, permissions)
+                                return permissions
+        except Exception as e:
+            print(f"Error getting list item permissions: {str(e)}")
+        
+        # Return empty permissions if we couldn't find any
+        return permissions
