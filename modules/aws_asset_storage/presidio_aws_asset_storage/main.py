@@ -61,7 +61,13 @@ class AwsAssetStorage:
                 Body=file_content,
                 ContentType=content_type
             )
-            file_url = f"https://{self.bucket_name}.s3.amazonaws.com/{file_key}"
+            bucket_location = self.s3_client.get_bucket_location(Bucket=self.bucket_name)
+            region = bucket_location.get('LocationConstraint')
+
+            if region is None:
+                region = 'us-east-1'
+
+            file_url = f"https://{self.bucket_name}.s3.{region}.amazonaws.com/{file_key}"
 
             return file_url
         except Exception as e:
