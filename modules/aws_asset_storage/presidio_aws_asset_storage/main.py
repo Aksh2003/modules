@@ -61,8 +61,7 @@ class AwsAssetStorage:
                 Body=file_content,
                 ContentType=content_type
             )
-            region = boto3.Session().region_name
-            file_url = f"https://s3.console.aws.amazon.com/s3/object/{self.bucket_name}/{file_key}?region={region}"
+            file_url = f"https://{self.bucket_name}.s3.amazonaws.com/{file_key}"
 
             return file_url
         except Exception as e:

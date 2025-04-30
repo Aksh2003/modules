@@ -75,12 +75,6 @@ class AzureAssetStorage:
                 content_settings=ContentSettings(content_type=content_type)
             )
 
-            # Format Azure Blob URL for Azure console
-            account_name = self.blob_service_client.account_name
-            container_name = self.container_client.container_name
-            blob_name = file_key
-            blob_url = f"https://{account_name}.blob.core.windows.net/{container_name}/{blob_name}"
-
-            return blob_url
+            return blob_client.url
         except Exception as e:
             raise Exception(f"Error uploading file to Azure Blob: {str(e)}")
