@@ -20,7 +20,7 @@ class OpensearchVectorSearch():
         try:
             query_vector = kwargs.get('query_vector', None)
             k = kwargs.get('k_nearest', 3)
-            user = kwargs.get('user_name', None)
+            user = kwargs.get('user_name', "")
 
             if not query_vector:
                 return []
@@ -65,6 +65,7 @@ class OpensearchVectorSearch():
             return normalized_results
 
         except Exception as e:
+            print(f"Error in vector_serarch", e)
             return []
     
     '''This function is not in use'''
