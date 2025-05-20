@@ -53,8 +53,5 @@ class MilvusVectorizer:
         """
         collection_name = self.config["collection_name"]
         collection = Collection(name=collection_name)
-        vectors = [item['chunk_vector'] for item in documents]
-        ids = [item['id'] for item in documents]
-        attributes = [{'content': item['content'], 'metadata': item['metadata']} for item in documents]
         collection.insert(data=documents)
         print(f"Stored document in collection '{collection_name}")

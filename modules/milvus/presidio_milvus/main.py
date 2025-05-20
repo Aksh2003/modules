@@ -24,44 +24,25 @@ class MilvusVectorSearch():
 
             collection_name = self.config["collection_name"]
             collection = Collection(name=collection_name)
+
+            # Ensure collection is loaded into memory
+            collection.load()
             
             # Perform vector search
-            results = collection.search(vectors=[query_vector], top_k=k_nearest)
-            
-            # Extract document IDs and distances
-            ids = results.id_array[0]
-            distances = results.distance_array[0]
-            
-            print(results)
+            results = collection.search(data=[query_vector], anns_field="chunk_vector", param={"metric_type": "L2"}, limit=k_nearest, output_fields=["content", "metadata"])
         
 
              # Normalize the search results using the common model
             normalized_results = [
                 {
                     "id":item["id"],
-                    "content":item["content"],
-                    "metadata":item.get("metadata",{}),
+                    "content":item.get("entity",{}).get("content", ""),
+                    "metadata":item.get("entity",{}).get("metadata", {}),
                     "score":item.get("@search.score", 0.0),
-                } for item in results
+                } for item in results[0]
             ]
 
             return normalized_results     
         except Exception as e:
-            return []
-
-    def get_by_id(self, id: str):
-        try:
-            result = self._search_client.get_document(id)
-            return result
-        except Exception as e:
-            return []
-
-    def contains_value_in_key(self, key: str, value: str):
-        try:
-            result = self._search_client.search(
-                search_text='*',
-                filter=f"search.in({key}, '{value}', ',')"
-            )
-            return result
-        except Exception as e:
+            print("Error occured on MilvusVectorSearch.vector_search", e)
             return []
