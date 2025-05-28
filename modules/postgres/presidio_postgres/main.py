@@ -5,7 +5,7 @@ from sqlalchemy import create_engine, desc, asc
 from datetime import datetime
 import uuid
 from typing import List
-from .model import PromptContent, PromptDocumentItem, ChatContent, ChatSession, ConversationDocumentItem, UserChat, ChatDocumentItem, ResponseMetadata, UserQuestion, LLMAnswer, QuickLinks, User, Appearance, Users, Client
+from .model import PromptContent, PromptDocumentItem, ChatContent, ChatSession, ConversationDocumentItem, UserChat, ChatDocumentItem, ResponseMetadata, UserQuestion, LLMAnswer, QuickLinks, User, Appearance, Users, Client, Sharepoint
 from .helper import map_to_promptDocumentItem, get_current_datetime_utc, get_timestring,get_current_datetime_utc, format_timestamp_for_db, hash_password
 class PostgresDBService:
     """Service to handle chat history operations in PostgreSQL."""
@@ -651,6 +651,91 @@ class PostgresDBService:
                 "createdAt":str(quick_link.created_at),
                 "createdBy":str(quick_link.created_by),
             }
+        except Exception as err:
+            session.rollback()
+            raise err
+        finally:
+            session.close()
+    
+    def store_sharepoint_state(self, source_url: str, state: str):
+        """Store SharePoint state."""
+        session = self.sessionlocal()
+        try:
+            print(f"Storing SharePoint state: {source_url} - {state}")
+            state_exists = session.query(Sharepoint).filter(Sharepoint.source_url == source_url).first()
+
+            if state_exists:
+                state_exists.state = json.dumps(state)
+                session.commit()
+                print(f"Updated SharePoint state for {source_url}")
+            else:
+                sharepoint_state = Sharepoint(
+                    source_url=source_url,
+                    state=json.dumps(state),
+                    created_at=datetime.utcnow()
+                )
+                session.add(sharepoint_state)
+                session.commit()
+        except Exception as err:
+            print(f"Error storing SharePoint state: {err}")
+            session.rollback()
+            raise err
+        finally:
+            session.close()
+
+    def get_all_sharepoint_states(self):
+        """Fetch all SharePoint states."""
+        print("Fetching all SharePoint states")
+        session = self.sessionlocal()
+        try:
+            states = session.query(Sharepoint).all()
+            return [{
+                "source_url": state.source_url,
+                "state": json.loads(state.state),
+            } for state in states]
+        except Exception as err:
+            print(f"Error fetching SharePoint states: {err}")
+            raise err
+        finally:
+            session.close()
+
+    def get_sharepoint_state(self, source_url: str):
+        """Fetch SharePoint state by URL."""
+        session = self.sessionlocal()
+        try:
+            state = session.query(Sharepoint).filter(Sharepoint.source_url == source_url).first()
+            return state
+        except Exception as err:
+            raise err
+        finally:
+            session.close()
+
+    def delete_sharepoint_state(self, source_url: str):
+        """Delete SharePoint state by URL."""
+        session = self.sessionlocal()
+        try:
+            state = session.query(Sharepoint).filter(Sharepoint.source_url == source_url).first()
+            if state:
+                session.delete(state)
+                session.commit()
+                return True
+            return False
+        except Exception as err:
+            session.rollback()
+            raise err
+        finally:
+            session.close()
+
+    def delete_sharepoint_states(self, source_urls: List[str]):
+        """Delete SharePoint states by URLs."""
+        session = self.sessionlocal()
+        try:
+            for source_url in source_urls:
+                state = session.query(Sharepoint).filter(Sharepoint.source_url == source_url).first()
+                if state:
+                    session.delete(state)
+            session.commit()
+            return True
         except Exception as err:
             session.rollback()
             raise err

@@ -2,6 +2,8 @@ import requests
 import os
 import mimetypes
 import urllib
+import json
+from datetime import datetime
 from urllib.parse import urlparse, urljoin, unquote, quote_plus, quote
 from bs4 import BeautifulSoup
 from .helper import call_function_from_gitlab_module
@@ -33,7 +35,11 @@ class SharepointDataSourceService:
         self.visited_urls = set()
         self.document_data = {}
         self.max_recursive_depth = 3  
-        self.current_recursive_depth = 0  
+        self.current_recursive_depth = 0
+        
+        # State management for delta tracking
+        self.state_data = {}
+        self.change_log = []  # For tracking errors and events
         
     def get_access_token(self):
         """Get Microsoft Graph API access token using client credentials flow."""
@@ -65,6 +71,94 @@ class SharepointDataSourceService:
             'Content-Type': 'application/json'
         }
     
+    def track_document(self, drive_item_url, document_url):
+        """
+        Track changes to a specific document in SharePoint using delta token.
+        
+        Args:
+            drive_item_url (str): The URL of the SharePoint drive item.
+            
+        Returns:
+            dict: Information about the document changes with status being one of:
+                'created', 'modified', 'deleted', or 'stale'
+        """
+        try:
+            # Construct delta URL
+            delta_url = f"{drive_item_url}/delta"
+            
+            doc_exists_in_state = document_url in self.state_data
+            
+            # If we have a delta token, use it
+            if doc_exists_in_state and "document_delta_token" in self.state_data[document_url]:
+                delta_url = self.state_data[document_url]["document_delta_token"]
+                print(f"Using existing delta token for {document_url}")
+            else:
+                print(f"No delta token found for {document_url}, using base delta URL")
+            
+            headers = self.get_headers()
+            response = requests.get(delta_url, headers=headers)
+            
+            # Check for 404 - document may have been deleted
+            if response.status_code == 404:
+                print(f"Document at {drive_item_url} returned 404 - likely deleted")
+                if doc_exists_in_state:
+                    # Only mark as deleted if we had it before
+                    deleted_data = {
+                        'status': 'deleted',
+                        'type': 'document',
+                        'sourceUrl': document_url
+                    }
+                    del self.state_data[document_url]
+                    return deleted_data
+                
+            # Handle other error responses
+            if response.status_code != 200:
+                print(f"Error tracking document {drive_item_url}: {response.text}")
+                return None
+            
+            response_data = response.json()
+            changes = None
+
+            if doc_exists_in_state and 'value' in response_data and len(response_data['value']) >0:
+                # Check if the document has been modified
+                changes = {
+                    'status': 'modified',
+                    'type': 'document',
+                    'sourceUrl': document_url
+                }
+            else:
+                # If no changes, mark as stale
+                changes = {
+                    'status': 'stale',
+                    'type': 'document',
+                    'sourceUrl': document_url
+                }
+                print(f"No changes detected for {document_url}")
+
+            if not doc_exists_in_state:
+                # status is 'created' if it's a new document
+                changes['status'] = 'created'
+            
+            # Save the delta token for next time
+            if '@odata.deltaLink' in response_data:
+                if document_url not in self.state_data:
+                    self.state_data[document_url] = {}
+                
+                self.state_data[document_url]['document_delta_token'] = response_data['@odata.deltaLink']
+                print(f"Saved new delta token for {document_url}")
+            
+            return changes
+            
+        except Exception as e:
+            print(f"Error in track_document for {drive_item_url}: {str(e)}")
+            self.change_log.append({
+                "timestamp": datetime.now().isoformat(),
+                "type": "error",
+                "url": drive_item_url,
+                "message": str(e)
+            })
+            return None
+
     def get_site_id_from_url(self, sharepoint_url):
         """
         Extract site ID from a SharePoint URL.
@@ -133,6 +227,8 @@ class SharepointDataSourceService:
             "Authorization": f"Bearer {access_token}",
             "Content-Type": "application/json"
         }
+        
+        previous_page_data = self.state_data[page_url] if page_url in self.state_data else None
 
         while query_url:
             response = requests.get(query_url, headers=headers)
@@ -142,10 +238,39 @@ class SharepointDataSourceService:
             data = response.json()
             for page in data.get("value", []):
                 if page.get("name", "").lower() == filename.lower():
-                    return page.get("id")
+                    if previous_page_data:
+                        # Check if the page has been modified since last crawl
+                        if previous_page_data.get("last_modified") != page.get('lastModifiedDateTime'):
+                            self.state_data[page_url] = {
+                                "last_modified": page.get('lastModifiedDateTime'),
+                                "page_id": page.get("id"),
+                                "page_url": page_url
+                            }
+                            return page.get("id"), True
+                        else:
+                            # No changes detected
+                            return page.get("id"), False
+                    else:
+                        # First time crawling this page
+                        self.state_data[page_url] = {
+                            "last_modified": page.get('lastModifiedDateTime'),
+                            "page_id": page.get("id"),
+                            "page_url": page_url
+                        }
+                        return page.get("id"), True
             query_url = data.get("@odata.nextLink")
+        
+        if previous_page_data:
+            self.document_data[page_url] = {
+                'type': 'page',
+                'title': filename,
+                'content': None,
+                'sourceUrl': page_url,
+                'links': [],
+                'changeStatus': 'deleted'  # Default to deleted if not found
+            }
 
-        raise Exception(f"Page ID not found for filename: {filename}")
+        return None, None  # No page found
 
     def get_sharepoint_page_with_canvas(self, site_id, page_id, access_token):
         """
@@ -159,19 +284,22 @@ class SharepointDataSourceService:
         Returns:
             dict: JSON response of the page with canvasLayout, or None if request fails.
         """
-        url = f"https://graph.microsoft.com/v1.0/sites/{site_id}/pages/{page_id}/microsoft.graph.sitePage?$expand=canvasLayout"
-        headers = {
-            "Authorization": f"Bearer {access_token}",
-            "Content-Type": "application/json"
-        }
+        try:
+            url = f"https://graph.microsoft.com/v1.0/sites/{site_id}/pages/{page_id}/microsoft.graph.sitePage?$expand=canvasLayout"
+            headers = {
+                "Authorization": f"Bearer {access_token}",
+                "Content-Type": "application/json"
+            }
 
-        response = requests.get(url, headers=headers)
-        if response.status_code == 200:
-            return response.json()
-        else:
-            print(f"Failed to fetch page. Status: {response.status_code}, Msg: {response.text}")
+            response = requests.get(url, headers=headers)
+            if response.status_code == 200:
+                return response.json()
+            else:
+                print(f"Failed to fetch page. Status: {response.status_code}, Msg: {response.text}")
+                return None
+        except Exception as e:
+            print(f"Error fetching page: {str(e)}")
             return None
-
     def extract_sharepoint_links_from_canvas_layout(self, canvas_layout, base_url=None):
         """
         Extract SharePoint links from canvasLayout (both innerHtml and serverProcessedContent.links).
@@ -302,6 +430,13 @@ class SharepointDataSourceService:
                     if response.status_code != 200:
                         continue
                     drive_item = response.json()
+                    
+                    # NEW: Track document changes before getting content
+                    document_changes = self.track_document(drive_item_url, document_url)
+                    if document_changes and document_changes.get('status') == 'deleted':
+                        print(f"Document {document_url} has been deleted ")
+                        return None
+                    
                     download_url = drive_item.get('@microsoft.graph.downloadUrl')
                     if download_url:
                         download_response = requests.get(download_url)
@@ -332,7 +467,7 @@ class SharepointDataSourceService:
                             permissions = self.get_document_permissions(site_id, document_url)
                             
                             if text is not None:
-                                # NEW: Extract SharePoint links from the document content
+                                # Extract SharePoint links from the document content
                                 sharepoint_links = self.extract_sharepoint_links_from_document(
                                     text, 
                                     base_url=os.path.dirname(document_url)
@@ -342,8 +477,12 @@ class SharepointDataSourceService:
                                 if sharepoint_links and self.current_recursive_depth < self.max_recursive_depth:
                                     for link in sharepoint_links:
                                         if link not in self.visited_urls:
-                                            self.get_sharepoint_data(link, self.max_recursive_depth, self.current_recursive_depth + 1)
+                                            self.get_sharepoint_data(link, self.max_recursive_depth, self.state_data,self.current_recursive_depth + 1)
                                 
+                                change_status = None
+                                if document_changes:
+                                    change_status = document_changes.get('status')
+                                    
                                 return {
                                     'type': 'document',
                                     'subtype': file_extension[1:] if file_extension else 'unknown',
@@ -352,7 +491,8 @@ class SharepointDataSourceService:
                                     'contentType': content_type,
                                     'sourceUrl': document_url,
                                     'permissions': permissions,
-                                    'links': sharepoint_links  
+                                    'links': sharepoint_links,
+                                    'changeStatus': change_status  # Add change status to the result
                                 }
         return None
     
@@ -466,27 +606,30 @@ class SharepointDataSourceService:
             'title': response_json.get("name", ""),
             'content': page_text,
             'sourceUrl': page_url,
-            'links': links
+            'links': links,
+            'changeStatus': 'modified' if page_url in self.state_data else 'created'
         }
         if current_depth <= max_depth:
             for link in links:
                 if link not in self.visited_urls:
-                    self.get_sharepoint_data(link, max_depth, current_depth + 1)
+                    self.get_sharepoint_data(link, max_depth, self.state_data,current_depth + 1)
                     if "/SitePages/" in link or link.endswith(".aspx"):
-                        self.get_sharepoint_data(link, max_depth, current_depth + 1)
+                        self.get_sharepoint_data(link, max_depth, self.state_data,current_depth + 1)
                     elif is_document_url(link):  # Also crawl document links
-                        self.get_sharepoint_data(link, max_depth, current_depth + 1)
+                        self.get_sharepoint_data(link, max_depth, self.state_data,current_depth + 1)
                     else:
                         print(f"Skipping non-page, non-document link: {link}")
     
-    def get_sharepoint_data(self, start_url, max_depth=3, current_depth=0):
+    def get_sharepoint_data(self, start_url, max_depth=3, state=None, current_depth=0):
         """"
         Crawl SharePoint site for documents and pages with their permissions.
+        Also manages state for delta tracking of document changes.
 
         Args:
             start_url (str): The starting URL to crawl.
             max_depth (int): The maximum depth for crawling.
             current_depth (int): The current depth of recursion.
+            state_file_path (str): Path to the state file for delta tokens.
 
         Returns:
             list: List of documents and pages found during the crawl.
@@ -497,9 +640,17 @@ class SharepointDataSourceService:
         # Store these values for use in other methods
         self.max_recursive_depth = max_depth
         self.current_recursive_depth = current_depth
+        if state and start_url in state:
+            self.state_data[start_url] = state[start_url] or {}
         
-        print(f"Crawling {start_url} at depth {current_depth}")
         self.visited_urls.add(start_url)
+        
+        # Check if this is the first crawl for this URL
+        first_time_crawl = start_url not in self.state_data
+        if first_time_crawl:
+            print(f"First time crawling {start_url}")
+        else:
+            print(f"Found existing state for {start_url}")
 
         try:
             site_id = self.get_site_id_from_url(start_url)
@@ -513,13 +664,36 @@ class SharepointDataSourceService:
                         'title': doc_data.get('title'),
                         'sourceUrl': doc_data.get('sourceUrl'),
                         'permissions': doc_data.get('permissions', {'groups': [], 'users': []}),
-                        'links': doc_data.get('links', [])  # Include the extracted links
+                        'links': doc_data.get('links', []),
+                        'changeStatus': doc_data.get('changeStatus')
                     }
+                elif start_url in self.state_data:
+                    # If we have a delta token but no document data, mark as deleted
+                    self.document_data[start_url] = {
+                        'type': 'document',
+                        'title': os.path.basename(urlparse(start_url).path),
+                        'content': None,
+                        'sourceUrl': start_url,
+                        'links': [],
+                        'changeStatus': 'deleted'
+                    }
+                    del self.state_data[start_url]
             else:
                 self.access_token = self.get_access_token()
                 try:
-                    page_id = self.get_page_id_from_url(site_id, start_url, self.access_token)
-                    response_json = self.get_sharepoint_page_with_canvas(site_id, page_id, self.access_token)
+                    page_id, isModified = self.get_page_id_from_url(site_id, start_url, self.access_token)
+                    if isModified:
+                        response_json = self.get_sharepoint_page_with_canvas(site_id, page_id, self.access_token)
+                    else:
+                        response_json = {}
+                        self.document_data[start_url] = {
+                            'type': 'page',
+                            'title': os.path.basename(urlparse(start_url).path),
+                            'content': None,
+                            'sourceUrl': start_url,
+                            'links': [],
+                            'changeStatus': 'stale'
+                        }
                     
                     if response_json:
                         # Process the page
@@ -533,13 +707,19 @@ class SharepointDataSourceService:
                         'title': os.path.basename(urlparse(start_url).path),
                         'content': f"Failed to fetch page content: {str(e)}",
                         'sourceUrl': start_url,
-                        'links': []
+                        'links': [],
+                        'changeStatus': 'error'
                     }
-                    
-            return list(self.document_data.values())
+            return list(self.document_data.values()), self.state_data.get(start_url, {})
 
         except Exception as e:
             print(f"Error crawling {start_url}: {str(e)}")
+            self.change_log.append({
+                "timestamp": datetime.now().isoformat(),
+                "type": "error",
+                "url": start_url,
+                "message": str(e)
+            })
 
     def _extract_permission_identities(self, permission_data, permissions_dict):
         """

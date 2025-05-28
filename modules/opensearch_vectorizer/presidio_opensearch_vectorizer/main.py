@@ -96,6 +96,36 @@ class OpensearchVectorizer:
 
             self.open_search_client.indices.create(index=index_name, body=index_body)
             print(f"Created index with k-NN enabled: {index_name}")
+
+    # get all documents from the index
+    def get_all_documents(self, metadata_filter: dict = None):
+        """
+        Retrieves all documents from the AWS Open Search index.
+        
+        :return: A list of documents from the index.
+        """
+        index_name = self.config["index_name"]
+        if metadata_filter:
+            metadata_fields = metadata_filter.keys()
+            filter = {}
+            for metadata_field in metadata_fields:
+                field = "metadata." + metadata_field
+                filter[field] = metadata_filter[metadata_field]
+            query = {
+                "query": {
+                    "match": filter
+                }
+            }
+        else:
+            query = {
+                "query": {
+                    "match_all": {}
+                }
+            }
+        response = self.open_search_client.search(index=index_name, body=query)
+        return response["hits"]["hits"]
+        
+
     def store_documents(self, documents: list):
         """
         Stores a document in the AWS Open Search index.
@@ -113,3 +143,14 @@ class OpensearchVectorizer:
         ]
         bulk(self.open_search_client, bulk_data)
         print(f"Stored document in index '{index_name}")
+
+    def delete_documents(self, document_ids: list):
+        """
+        Deletes documents from the AWS Open Search index.
+        
+        :param document_ids: A list of document IDs to be deleted.
+        """
+        index_name = self.config["index_name"]
+        for doc_id in document_ids:
+            self.open_search_client.delete(index=index_name, id=doc_id)
+            print(f"Deleted document with ID '{doc_id}' from index '{index_name}'")
