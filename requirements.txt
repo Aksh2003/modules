@@ -28,3 +28,5 @@ fastapi
 azure-storage-blob
 pinecone
 langchain_ollama
+langchain-huggingface
+sentence-transformers
