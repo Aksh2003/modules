@@ -40,7 +40,7 @@ class OpensearchVectorSearch():
                         "filter": {
                             "bool": {
                                 "should": [
-                                    {"match_phrase": {"metadata.permission_user_emails": "All"}},
+                                    {"match_phrase": {"metadata.permission_user_emails": ["All"]}},
                                     {"match_phrase": {"metadata.permission_user_emails": user}}
                                 ],
                                 "minimum_should_match": 1

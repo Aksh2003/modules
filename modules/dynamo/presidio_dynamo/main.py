@@ -11,12 +11,21 @@ class DynamoDBService:
 
     def __init__(self, config):
         """Initialize DynamoDB connection."""
+        self.config = config
         dynamodb = boto3.resource('dynamodb', region_name=config['region'])
         self.chat_table = dynamodb.Table(config['chat_table'])
         self.prompt_table = dynamodb.Table(config['prompt_table'])
         self.user_client_table = dynamodb.Table(config['user_client_table'])
         self.quick_links_table = dynamodb.Table(config['quick_links_table'])
+
         print("DynamoDBService initialized successfully.")
+
+    def sharepoint_state_table_instance(self):
+        if not hasattr(self, 'sharepoint_state_table'):
+            dynamodb = boto3.resource('dynamodb', region_name=self.config['region'])
+            self.sharepoint_state_table = dynamodb.Table(self.config['sharepoint_state_table'])
+        return self.sharepoint_state_table
+
 
     def create_chat(self, user_id: str, title: str, conversation: ConversationDocumentItem, chat_id: str = None):
         try:
@@ -484,6 +493,93 @@ class DynamoDBService:
                 "prompt": data["prompt"],
                 "createdAt":data['createdAt'],
                 "createdBy":data['createdBy'],
+            }
+        except Exception as err:
+            raise err
+    
+    def store_sharepoint_state(self, source_url: str, state: str):
+        # it will upsert the sharepoint state
+        # pk is source_url
+        """Store the sharepoint state"""
+        try:
+            print("Storing sharepoint state", source_url, state)
+            self.sharepoint_state_table_instance().put_item(
+                Item={
+                    "source_url": source_url,
+                    "state": state,
+                    "created_at": str(datetime.utcnow())
+                }
+            )
+            return {
+                "source_url": source_url,
+                "state": state,
+                "created_at": str(datetime.utcnow()),
+            }
+        except Exception as err:
+            raise err
+        
+    def get_sharepoint_state(self, source_url: str):
+        """Get the sharepoint state"""
+        try:
+            response = self.sharepoint_state_table_instance().get_item(
+                Key={
+                    "source_url": source_url
+                }
+            )
+            if 'Item' in response:
+                item = response['Item']
+                return {
+                    "source_url": item["source_url"],
+                    "state": item["state"],
+                    "created_at": item["created_at"],
+                }
+            return None
+        except Exception as err:
+            raise err
+        
+    def get_all_sharepoint_states(self):
+        """Get all sharepoint states"""
+        try:
+            response = self.sharepoint_state_table_instance().scan()
+            if 'Items' in response:
+                items = response['Items']
+                return [
+                    {
+                        "source_url": item["source_url"],
+                        "state": item["state"],
+                        "created_at": item["created_at"],
+                    }
+                    for item in items
+                ]
+            return []
+        except Exception as err:
+            raise err
+        
+    def delete_sharepoint_state(self, source_url: str):
+        """Delete the sharepoint state"""
+        try:
+            self.sharepoint_state_table_instance().delete_item(
+                Key={
+                    "source_url": source_url
+                }
+            )
+            return {
+                "source_url": source_url,
+            }
+        except Exception as err:
+            raise err
+
+    def delete_sharepoint_states(self, source_urls: List[str]):
+        """Delete the sharepoint states"""
+        try:
+            for source_url in source_urls:
+                self.sharepoint_state_table_instance().delete_item(
+                    Key={
+                        "source_url": source_url
+                    }
+                )
+            return {
+                "source_urls": source_urls,
             }
         except Exception as err:
             raise err

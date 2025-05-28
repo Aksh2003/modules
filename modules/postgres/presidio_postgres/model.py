@@ -200,3 +200,14 @@ class QuickLinkItem(BaseModel):
     created_at: str = Field(validation_alias=AliasChoices("created_at", "createdAt"), serialization_alias="createdAt")
     created_by: str = Field(validation_alias=AliasChoices("created_by", "createdBy"), serialization_alias="createdBy")
 
+class Sharepoint(Base):
+    __tablename__ = "sharepoint_states"
+    # source url is the primary key
+    source_url = Column(Text, primary_key=True)
+    state = Column(Text, nullable=False)
+    created_at = Column(TIMESTAMP, default=func.now())
+    
+class SharepointState(BaseModel):
+    source_url: str
+    state: str
+    created_at: str = Field(validation_alias=AliasChoices("created_at", "createdAt"), serialization_alias="createdAt")

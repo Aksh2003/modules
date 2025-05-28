@@ -120,8 +120,8 @@ class AisearchVectorizer:
                 name="metadata",
                 fields=[
                     SimpleField(name="filename", type=SearchFieldDataType.String),
-                    SimpleField(name="source", type=SearchFieldDataType.String),
-
+                    SimpleField(name="source", type=SearchFieldDataType.String, filterable=True, searchable=True, facetable=True),
+                    SimpleField(name="permission_user_emails", type=SearchFieldDataType.Collection(SearchFieldDataType.String)),
                 ]
             )
         ]
@@ -134,11 +134,92 @@ class AisearchVectorizer:
         self.search_index_client.create_or_update_index(index)
         print(f'Index "{self.search_client._index_name}" created or updated')
     
+    def get_all_documents(self, filters: dict = None):
+        """
+        Retrieves all documents from an Azure AI Search index using pagination to
+        ensure all documents are returned regardless of index size.
+        
+        Returns:
+            List of all documents in the index
+        """
+        # Initialize empty list to store all documents
+        all_documents = []
+
+        document_metadata_filters = ""
+
+        if filters:
+            for key, value in filters.items():
+                document_metadata_filters += f"metadata/{key} eq '{value}'"
+                if key != list(filters.keys())[-1]:
+                    document_metadata_filters += " and "
+        # Initialize search options for pagination
+        # Using the maximum allowed page size for efficiency
+        options = {
+            "include_total_count": True,
+            "top": 1000,  # Maximum allowed page size
+            "skip": 0,
+            "filter": document_metadata_filters
+        }
+        
+        # Continue fetching until no more results
+        while True:
+            # Search with wildcard to get all documents
+            search_results = self.search_client.search("*", **options)
+            
+            # Get the total count (first iteration only)
+            if options["skip"] == 0:
+                try:
+                    total_count = search_results.get_count()
+                    print(f"Total documents in index: {total_count}")
+                except:
+                    print("Total count not available")
+            
+            # Get the current batch of results
+            current_batch = list(search_results)
+            
+            # If no results returned, we've reached the end
+            if not current_batch:
+                break
+                
+            # Add the current batch to our collection
+            all_documents.extend(current_batch)
+            
+            # Increment skip for the next iteration
+            options["skip"] += options["top"]
+            
+            print(f"Retrieved {len(all_documents)} documents so far...")
+        
+        print(f"Retrieved all {len(all_documents)} documents from the index")
+        return [{"_id": doc["id"], "_source": doc} for doc in all_documents]
+    
     def store_documents(self, documents: list):
         """
         Stores a document in the Azure AI Search index.
         
         :param document: A dictionary representing the document to be stored.
         """
-        self.search_client.upload_documents(documents)
-        print(f"Stored document in index '{self.search_client._index_name}'")
+        try:
+            print(f"Storing {len(documents)} documents in index '{self.search_client._index_name}'")
+            self.search_client.upload_documents(documents)
+            print(f"Stored document in index '{self.search_client._index_name}'")
+        except Exception as e:
+            print(f"Error storing documents: {e}")
+            print("documents:", documents)
+            raise e
+
+    def delete_documents(self, document_ids: list):
+        """
+        Deletes documents from the Azure AI Search index.
+        
+        :param document_ids: A list of document IDs to be deleted.
+        """
+        try:
+            if not document_ids:
+                print("No document IDs provided for deletion.")
+                return
+            document_ids = [{"id": doc_id} for doc_id in document_ids]
+            self.search_client.delete_documents(document_ids)
+            print(f"Deleted documents with IDs: {document_ids}")
+        except Exception as e:
+            print(f"Error deleting documents: {e}")
+            raise e

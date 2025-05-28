@@ -5,11 +5,11 @@ from .helper import get_current_datetime_utc, get_timestring, hash_password, tra
 from uuid import uuid4
 from typing import List
 
-
 class CosmosDBService:
     """Service to handle chat history operations in CosmosDB."""
     def __init__(self, config):
         print("COSMOSDB MODULE")
+        self.config = config
         self.client = CosmosClient(config["db_url"], credential=config["auth_key"])
         
         # Single database for all containers
@@ -22,7 +22,10 @@ class CosmosDBService:
         self.client_container = self.database.get_container_client("clients-container" if config["client_db_container_client_name"] is None else config["client_db_container_client_name"])
         self.quicklink_container = self.database.get_container_client("quicklinks-container" if config["quicklink_db_container_name"] is None else config["quicklink_db_container_name"])
         
-        print("CosmosDBService initialized successfully.")
+    def sharepoint_container_instance(self):
+        if not hasattr(self, "sharepoint_container"):
+            self.sharepoint_container = self.database.get_container_client("sharepoint-container" if self.config["sharepoint_db_container_name"] is None else self.config["sharepoint_db_container_name"])
+        return self.sharepoint_container
 
     def create_chat(self, user_id: str, title: str, conversation: ConversationDocumentItem, chat_id: str = None):
         chat_id = chat_id if chat_id != None else str(uuid4()) 
@@ -391,3 +394,57 @@ class CosmosDBService:
 
         except CosmosHttpResponseError as err:
             raise Exception(f"Error updating quick link: {err}")
+        
+    def store_sharepoint_state(self, source_url: str, state: str):
+        """Store SharePoint state in Cosmos DB."""
+        try:
+            existing_state = self.get_sharepoint_state(source_url)
+            sharepoint_state = {
+                "id": existing_state["id"] if existing_state else str(uuid4()),
+                "source_url": source_url,
+                "state": state,
+                "created_at": get_timestring(get_current_datetime_utc()),
+            }
+            self.sharepoint_container_instance().upsert_item(sharepoint_state)
+            return sharepoint_state
+        except CosmosHttpResponseError as err:
+            raise Exception(f"Error storing SharePoint state: {err}")
+        
+    def get_all_sharepoint_states(self):
+        """Fetch all SharePoint states from Cosmos DB."""
+        try:
+            query = "SELECT * FROM c"
+            items = list(self.sharepoint_container_instance().query_items(query=query, enable_cross_partition_query=True))
+            return items
+        except CosmosHttpResponseError as err:
+            raise Exception(f"Error fetching SharePoint states: {err}")
+        
+    def get_sharepoint_state(self, source_url: str):
+        """Fetch SharePoint state by source URL from Cosmos DB."""
+        try:
+            query = f"SELECT * FROM c WHERE c.source_url = @sourceUrl"
+            parameters = [{"name": "@sourceUrl", "value": source_url}]
+            items = list(self.sharepoint_container_instance().query_items(query=query, parameters=parameters, enable_cross_partition_query=True))
+            return items[0] if items else None
+        except CosmosHttpResponseError as err:
+            raise Exception(f"Error fetching SharePoint state: {err}")
+        
+    def delete_sharepoint_state(self, source_url: str):
+        """Delete SharePoint state by source URL from Cosmos DB."""
+        try:
+            existing_state = self.get_sharepoint_state(source_url)
+            if existing_state:
+                self.sharepoint_container_instance().delete_item(item=existing_state["id"], partition_key=source_url)
+                return True
+            return False
+        except CosmosHttpResponseError as err:
+            raise Exception(f"Error deleting SharePoint state: {err}")
+        
+    def delete_sharepoint_states(self, source_urls: List[str]):
+        """Delete multiple SharePoint states by source URLs from Cosmos DB."""
+        try:
+            for source_url in source_urls:
+                self.delete_sharepoint_state(source_url)
+            return True
+        except CosmosHttpResponseError as err:
+            raise Exception(f"Error deleting SharePoint states: {err}")

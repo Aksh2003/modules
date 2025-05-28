@@ -108,6 +108,51 @@ class PineconeVectorizer:
             print("E.g., cloud=\"gcp\", region=\"gcp-starter\"")
             raise
 
+    # get all documents from the index
+    def get_all_documents(self, filters: dict = None):
+        """
+        Retrieves all documents from the Pinecone index without any filters, pagination or limit.
+        
+        :return: A list of dictionaries representing the documents in the index.
+        """
+        try:
+            print(f"Retrieving all documents from index '{self.config['index_name']}'")
+            
+            document_filters = {}
+    
+            if filters:
+                for key, value in filters.items():
+                    if isinstance(value, list):
+                        document_filters[key] = {"$in": value}
+                    else:
+                        document_filters[key] = {"$eq": value}
+
+
+            all_documents = []
+            documents = self.index.query(
+                namespace=self.config["index_name"],
+                filter=document_filters,
+                top_k=1000,  # Adjust this as needed
+                include_values=True,
+                include_metadata=True,
+                vector = [0] * 1536,
+            )
+
+            for doc in documents["matches"]:
+                document = {
+                    "_id": doc["id"],
+                    "_source": doc["metadata"]
+                }
+                all_documents.append(document)
+                
+                        
+            print(f"Retrieved {len(all_documents)} documents from Pinecone")
+            return all_documents
+            
+        except Exception as e:
+            print(f"Error retrieving documents from Pinecone: {str(e)}")
+            return []
+                
     def store_documents(self, documents: list):
         """
         Stores documents in the Pinecone index.
@@ -157,3 +202,32 @@ class PineconeVectorizer:
         
         # Wait a moment for indexing to begin
         time.sleep(1)
+
+    def delete_documents(self, document_ids: list):
+        """
+        Deletes documents from the Pinecone index.
+        
+        :param document_ids: A list of document IDs to be deleted.
+        """
+        if not document_ids:
+            print("No document IDs provided for deletion.")
+            return
+        
+        # Use index name as namespace instead of getting it from documents
+        namespace = self.config["index_name"]
+        
+        print(f"Deleting {len(document_ids)} documents from index '{self.config['index_name']}' in namespace '{namespace}'")
+        
+        # Delete in batches of 100 (Pinecone's recommended batch size)
+        batch_size = 100
+        for i in range(0, len(document_ids), batch_size):
+            batch = document_ids[i:i + batch_size]
+            try:
+                print(f"Deleting batch of {len(batch)} vectors...")
+                self.index.delete(ids=batch, namespace=namespace)
+                print(f"Batch delete successful")
+            except Exception as e:
+                print(f"Error during batch delete: {e}")
+                raise
+        
+        print(f"Deleted {len(document_ids)} documents from index '{self.config['index_name']}'")
