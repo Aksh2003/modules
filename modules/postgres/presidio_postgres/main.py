@@ -741,3 +741,44 @@ class PostgresDBService:
             raise err
         finally:
             session.close()
+
+    def update_client(self, client_id: str, updated_fields: dict):
+        """Update a client by its ID with only the provided fields."""
+        session = self.sessionlocal()
+        try:
+            
+            client_uuid = uuid.UUID(client_id) if isinstance(client_id, str) else client_id
+            
+            # Get client within the session
+            client = session.query(Client).filter(Client.client_id == client_uuid).one_or_none()
+            if not client:
+                raise ValueError(f"Client with ID {client_id} not found")
+
+            
+
+            # Remove SQLAlchemy internal state
+            if '_sa_instance_state' in updated_fields:
+                del updated_fields['_sa_instance_state']
+
+            # Update only the fields that exist in the Client model
+            for key, value in updated_fields.items():
+                if hasattr(Client, key):
+                    column = getattr(Client, key, None)
+                    if hasattr(column, "property") and hasattr(column.property, "columns"):
+                        col_type = column.property.columns[0].type
+                        if col_type.__class__.__name__ in ("UUID", "PG_UUID") and isinstance(value, str):
+                            value = uuid.UUID(value)
+                    setattr(client, key, value)
+
+            
+            session.commit()
+            session.refresh(client)  # Refresh to get updated values
+            
+            return client
+        except Exception as err:
+            session.rollback()
+            raise err
+        finally:
+            session.close()
+
+
