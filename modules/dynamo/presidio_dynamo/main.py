@@ -583,3 +583,62 @@ class DynamoDBService:
             }
         except Exception as err:
             raise err
+
+    def update_client(self, client_id: str, updated_fields: dict):
+        """Update a client by its ID with only the provided fields."""
+        try:
+            
+            # Get the existing client
+            response = self.user_client_table.get_item(
+                Key={
+                    'PK': 'CLIENT',
+                    'SK': client_id
+                }
+            )
+            
+            if 'Item' not in response:
+                raise ValueError(f"Client with ID {client_id} not found")
+
+            existing_item = response['Item']
+
+            # Build update expression and attribute values
+            update_expression = "SET"
+            expression_attribute_values = {}
+
+            # Update only the fields that are provided
+            for key, value in updated_fields.items():
+                # Handle UUID conversion if needed
+                if key in ['client_id', 'vector_index_name'] and isinstance(value, str):
+                    value = str(uuid.UUID(value))
+                
+                # Add to update expression
+                update_expression += f" {key} = :{key},"
+                expression_attribute_values[f":{key}"] = value
+
+            # Remove trailing comma
+            update_expression = update_expression.rstrip(',')
+
+            # Update the item
+            self.user_client_table.update_item(
+                Key={
+                    'PK': 'CLIENT',
+                    'SK': client_id
+                },
+                UpdateExpression=update_expression,
+                ExpressionAttributeValues=expression_attribute_values
+            )
+
+            # Get the updated item
+            updated_response = self.user_client_table.get_item(
+                Key={
+                    'PK': 'CLIENT',
+                    'SK': client_id
+                }
+            )
+            updated_item = updated_response['Item']
+
+            return ClientItem(**updated_item)
+
+        except Exception as err:
+            raise Exception(f"Error updating client: {err}")
+        

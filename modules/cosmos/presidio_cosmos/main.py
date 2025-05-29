@@ -448,3 +448,35 @@ class CosmosDBService:
             return True
         except CosmosHttpResponseError as err:
             raise Exception(f"Error deleting SharePoint states: {err}")
+
+    def update_client(self, client_id: str, updated_fields: dict):
+        """Update a client by its ID with only the provided fields."""
+        try:
+            
+            
+            # Get the existing client document
+            existing_item = self.client_container.read_item(item=client_id, partition_key=client_id)
+            if not existing_item:
+                raise ValueError(f"Client with ID {client_id} not found")
+
+
+            # Update only the fields that are provided
+            for key, value in updated_fields.items():
+                # Convert snake_case to camelCase for Cosmos DB fields
+                cosmos_key = ''.join(word.capitalize() if i > 0 else word for i, word in enumerate(key.split('_')))
+                
+                # Handle UUID conversion if needed
+                if cosmos_key in ['client_id', 'vector_index_name'] and isinstance(value, str):
+                    value = str(uuid.UUID(value))
+                
+                if cosmos_key in existing_item:
+                    existing_item[cosmos_key] = value
+
+            
+            # Replace the item with updated fields
+            updated_item = self.client_container.replace_item(item=existing_item["id"], body=existing_item)
+            
+            return Client(**updated_item)
+
+        except CosmosHttpResponseError as err:
+            raise Exception(f"Error updating client: {err}")
