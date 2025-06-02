@@ -4,7 +4,7 @@ Provides text embedding functionality using Hugging Face models.
 """
 from langchain_huggingface import HuggingFaceEmbeddings
 
-class HFEmbedder(HuggingFaceEmbeddings):
+class HuggingfaceEmbedder(HuggingFaceEmbeddings):
     """
     Initializes the Embeddings Model with Hugging Face.
     
