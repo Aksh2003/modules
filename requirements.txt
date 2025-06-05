@@ -30,3 +30,4 @@ pinecone
 langchain_ollama
 langchain-huggingface
 sentence-transformers
+pymilvus==2.5.9
