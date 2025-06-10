@@ -11,10 +11,13 @@ class HuggingfaceEmbedder:
     :param config: A dictionary containing Hugging Face configuration.
     """
     def __init__(self, config: dict):
+        if config.get("encode_kwargs", None) is None:
+            config["encode_kwargs"] = {"normalize_embeddings": True}
+
         self._model = HuggingFaceEmbeddings(
             model_name=config.get("model_name", "BAAI/bge-base-en-v1.5"),
             model_kwargs=config.get("model_kwargs", {"device": "cpu"}),
-            encode_kwargs=config.get("encode_kwargs", {"normalize_embeddings": True})
+            encode_kwargs=config.get("encode_kwargs")
         )
 
     def embed_text(self, text):

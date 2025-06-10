@@ -32,7 +32,7 @@ class MilvusVectorSearch():
             results = collection.search(data=[query_vector], anns_field="chunk_vector", param={"metric_type": "L2"}, limit=k_nearest, output_fields=["content", "metadata"])
         
 
-             # Normalize the search results using the common model
+            # Normalize the search results using the common model
             normalized_results = [
                 {
                     "id":item["id"],

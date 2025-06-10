@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 
 class LocalAssetStorage:
     """Service to handle client asset storage in Local Storage."""
@@ -35,6 +36,10 @@ class LocalAssetStorage:
         """Upload a generic file to Local Storage."""
         try:
             file_path = self.base_path.joinpath(file_key)
+
+            # Create directory if it doesn't exist
+            os.makedirs(file_path.parent, exist_ok=True)
+
             with file_path.open('wb') as f:
                 f.write(file_content)
 

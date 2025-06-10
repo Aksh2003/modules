@@ -26,7 +26,7 @@ class MilvusVectorizer:
         collection_name = self.config["collection_name"]
         if not has_collection(collection_name):
             schema = CollectionSchema(fields=[
-                FieldSchema(name="chunk_vector", dtype=DataType.FLOAT_VECTOR, dim=1536),
+                FieldSchema(name="chunk_vector", dtype=DataType.FLOAT_VECTOR, dim=768),
                 FieldSchema(name="id", dtype=DataType.VARCHAR, max_length=100, is_primary=True),
                 FieldSchema(name="content", dtype=DataType.VARCHAR, max_length=10000, is_primary=False),
                 FieldSchema(name="metadata", dtype=DataType.JSON, is_primary=False)
