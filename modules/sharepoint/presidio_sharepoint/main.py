@@ -70,6 +70,11 @@ class SharepointDataSourceService:
             'Authorization': f'Bearer {self.access_token}',
             'Content-Type': 'application/json'
         }
+
+    def fetch_json(self, url, headers):
+        resp = requests.get(url, headers=headers)
+        resp.raise_for_status()
+        return resp.json()
     
     def track_document(self, drive_item_url, document_url):
         """
