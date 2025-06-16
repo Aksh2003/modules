@@ -620,6 +620,44 @@ class SharepointDataSourceService:
                     else:
                         print(f"Skipping non-page, non-document link: {link}")
     
+
+    def crawl_folders(self, drive_id, headers, folder_id=None, path=""):
+        if folder_id:
+            url = f"https://graph.microsoft.com/v1.0/drives/{drive_id}/items/{folder_id}/children"
+        else:
+            url = f"https://graph.microsoft.com/v1.0/drives/{drive_id}/root/children"
+
+        while url:
+            data = self.fetch_json(url, headers)
+            for item in data.get("value", []):
+                item_path = f"{path}/{item['name']}".lstrip("/")
+                if "folder" in item:
+                    self.crawl_folders(drive_id, headers, item["id"], item_path)
+                elif "file" in item:
+                    self.get_sharepoint_data(item.get("webUrl"), self.max_recursive_depth, self.state_data, self.current_recursive_depth)
+            url = data.get("@odata.nextLink")
+    
+    def download_lists(self, site_id, headers):
+        lists_url = f"https://graph.microsoft.com/v1.0/sites/{site_id}/lists"
+        lists_data = self.fetch_json(lists_url, headers)
+
+        for lst in lists_data.get("value", []):
+            list_name = unquote(lst["name"])
+            list_id = lst["id"]
+            if list_name == "wte" or list_name == "Shared Documents":
+                continue
+            print(f"Downloading list: {list_name}")
+
+            items = []
+            items_url = (
+                f"https://graph.microsoft.com/v1.0/sites/{site_id}"
+                f"/lists/{list_id}/items?expand=fields"
+            )
+            while items_url:
+                page = self.fetch_json(items_url, headers)
+                items.extend(page.get("value", []))
+                items_url = page.get("@odata.nextLink")
+    
     def get_sharepoint_data(self, start_url, max_depth=3, state=None, current_depth=0):
         """"
         Crawl SharePoint site for documents and pages with their permissions.
@@ -680,6 +718,25 @@ class SharepointDataSourceService:
                     del self.state_data[start_url]
             else:
                 self.access_token = self.get_access_token()
+                
+                # Process page documents and lists
+                if first_time_crawl:
+                    try:
+                        headers = self.get_headers()
+                        drives = requests.get(
+                            f"https://graph.microsoft.com/v1.0/sites/{site_id}/drives",
+                            headers=headers
+                        ).json().get("value", [])
+
+                        for drive in drives:
+                            lib_name = unquote(drive["name"])
+                            lib_id = drive["id"]
+                            self.crawl_folders(lib_id, headers, path=lib_name)
+                        
+                        self.download_lists(site_id, headers)
+                    except Exception as e:
+                        print(f"Error processing page documents {start_url}: {str(e)}")
+
                 try:
                     page_id, isModified = self.get_page_id_from_url(site_id, start_url, self.access_token)
                     if isModified:
