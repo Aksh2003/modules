@@ -742,19 +742,26 @@ class PostgresDBService:
         finally:
             session.close()
 
-    def update_client(self, client_id: str, updated_fields: dict):
-        """Update a client by its ID with only the provided fields."""
+    def get_users_by_client_id(self, client_id: str):
+        """Fetch all users by client ID."""
         session = self.sessionlocal()
         try:
-            
+            users = session.query(User).filter(User.client_id == client_id).all()
+            return users
+        except Exception as err:
+            raise err
+        finally:
+            session.close()
+
+    def update_client(self, client_id: str, updated_fields: dict):
+        """Update a client by its ID with only the provided fields. Also updates/creates associated users by email only."""
+        session = self.sessionlocal()
+        try:
             client_uuid = uuid.UUID(client_id) if isinstance(client_id, str) else client_id
-            
             # Get client within the session
             client = session.query(Client).filter(Client.client_id == client_uuid).one_or_none()
             if not client:
                 raise ValueError(f"Client with ID {client_id} not found")
-
-            
 
             # Remove SQLAlchemy internal state
             if '_sa_instance_state' in updated_fields:
@@ -771,6 +778,40 @@ class PostgresDBService:
                     setattr(client, key, value)
 
             
+            # --- User sync logic (by email only) ---
+            users = updated_fields.get("users", [])
+            # Fetch all existing users for this client
+            existing_users = session.query(User).filter(User.client_id == client_id).all()
+            existing_users_by_email = {u.email: u for u in existing_users if u.email}
+            payload_emails = set(user["email"] for user in users)
+            # Update or create users from payload
+            for user in users:
+                email = user["email"]
+                username = user["username"]
+                password = user["password"]
+                # Hash password only if it's a plain-text one
+                if not password.startswith("$2b$"):
+                    password = hash_password(password)
+                if email in existing_users_by_email:
+                    # Update existing user
+                    db_user = existing_users_by_email[email]
+                    db_user.username = username
+                    db_user.password = password
+                else:
+                    # Create new user
+                    user_id = str(uuid.uuid4())
+                    db_user = User(
+                        user_id=uuid.UUID(user_id),
+                        client_id=client_id,
+                        username=username,
+                        email=email,
+                        password=password
+                    )
+                    session.add(db_user)
+            # Delete users not present in the update payload
+            for old_user in existing_users:
+                if old_user.email not in payload_emails:
+                    session.delete(old_user)
             session.commit()
             session.refresh(client)  # Refresh to get updated values
             

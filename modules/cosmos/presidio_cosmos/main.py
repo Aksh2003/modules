@@ -4,6 +4,7 @@ from .model import PromptDocumentItem, ChatDocumentItem, ConversationDocumentIte
 from .helper import get_current_datetime_utc, get_timestring, hash_password, transform_model_data
 from uuid import uuid4
 from typing import List
+import uuid
 
 class CosmosDBService:
     """Service to handle chat history operations in CosmosDB."""
@@ -449,34 +450,77 @@ class CosmosDBService:
         except CosmosHttpResponseError as err:
             raise Exception(f"Error deleting SharePoint states: {err}")
 
-    def update_client(self, client_id: str, updated_fields: dict):
-        """Update a client by its ID with only the provided fields."""
+    def get_users_by_client_id(self, client_id: str):
+        """Fetch all users by client ID from CosmosDB."""
         try:
-            
-            
+            query = f"SELECT * FROM c WHERE c.client_id = @client_id"
+            parameters = [{"name": "@client_id", "value": client_id}]
+            items = list(self.user_container.query_items(query=query, parameters=parameters, enable_cross_partition_query=True))
+            return items
+        except Exception as err:
+            raise err
+
+    def update_client(self, client_id: str, updated_fields: dict):
+        """Update a client by its ID with only the provided fields. Also updates/creates associated users by email only."""
+        try:
             # Get the existing client document
             existing_item = self.client_container.read_item(item=client_id, partition_key=client_id)
             if not existing_item:
                 raise ValueError(f"Client with ID {client_id} not found")
 
-
             # Update only the fields that are provided
             for key, value in updated_fields.items():
-                # Convert snake_case to camelCase for Cosmos DB fields
                 cosmos_key = ''.join(word.capitalize() if i > 0 else word for i, word in enumerate(key.split('_')))
-                
-                # Handle UUID conversion if needed
                 if cosmos_key in ['client_id', 'vector_index_name'] and isinstance(value, str):
                     value = str(uuid.UUID(value))
-                
                 if cosmos_key in existing_item:
                     existing_item[cosmos_key] = value
 
-            
             # Replace the item with updated fields
             updated_item = self.client_container.replace_item(item=existing_item["id"], body=existing_item)
-            
-            return Client(**updated_item)
 
-        except CosmosHttpResponseError as err:
+            # --- User sync logic (by email only) ---
+            users = updated_fields.get("users", [])
+            # Fetch all existing users for this client
+            query = f"SELECT * FROM c WHERE c.client_id = @client_id"
+            parameters = [{"name": "@client_id", "value": client_id}]
+            existing_users = list(self.user_container.query_items(query=query, parameters=parameters, enable_cross_partition_query=True))
+            existing_users_by_email = {u.get("email"): u for u in existing_users if u.get("email")}
+            payload_emails = set(user["email"] for user in users)
+
+            # Update or create users from payload
+            for user in users:
+                email = user["email"]
+                username = user["username"]
+                password = user["password"]
+                if not password.startswith("$2b$"):
+                    password = hash_password(password)
+                if email in existing_users_by_email:
+                    # Update existing user
+                    old_user = existing_users_by_email[email]
+                    user_id = old_user.get("user_id") or str(uuid4())
+                    user_item = old_user
+                    user_item["username"] = username
+                    user_item["password"] = password
+                    self.user_container.replace_item(item=user_item["id"], body=user_item)
+                else:
+                    # Create new user
+                    user_item = {
+                        "id": str(uuid4()),
+                        "user_id": str(uuid4()),
+                        "client_id": client_id,
+                        "username": username,
+                        "email": email,
+                        "password": password
+                    }
+                    self.user_container.create_item(user_item)
+
+            # Delete users not present in the update payload
+            for old_user in existing_users:
+                old_email = old_user.get("email")
+                if old_email not in payload_emails:
+                    self.user_container.delete_item(item=old_user["id"], partition_key=old_email)
+
+            return Client(**updated_item)
+        except Exception as err:
             raise Exception(f"Error updating client: {err}")
