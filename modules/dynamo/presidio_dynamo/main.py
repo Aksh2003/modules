@@ -3,7 +3,11 @@ from boto3.dynamodb.conditions import Key, Attr
 from datetime import datetime
 import uuid
 from typing import List
-from .model import ClientItem, PromptDocumentItem, ConversationDocumentItem, Users, ChatDocumentItem, UserItem, Appearance
+
+from pydantic import BaseModel
+
+from data_ingestion.model import FileData
+from .model import ClientItem, DataSource, PromptDocumentItem, ConversationDocumentItem, Users, ChatDocumentItem, UserItem, Appearance
 from .helper import convert_floats_to_decimal, get_current_datetime_utc, get_timestring, hash_password, transform_model_data
 
 class DynamoDBService:
@@ -360,8 +364,9 @@ class DynamoDBService:
     def create_client_user(self, client_id:str, client_name: str, appearance: Appearance, 
                       light_theme_logo: bytes, dark_theme_logo: bytes, 
                       embedding_llm_provider: str, vectordb_type: str, 
-                      chat_llm_provider: str, users: List[Users]):
+                      chat_llm_provider: str, users: List[Users], datasources: List[DataSource], file_data: List[FileData]):
         try:
+            print('datasources : ', datasources)
             client = ClientItem(
                 PK = "CLIENT",
                 SK = client_id,
@@ -375,10 +380,24 @@ class DynamoDBService:
                 chat_llm_provider = chat_llm_provider,
                 light_theme_logo = light_theme_logo,  
                 dark_theme_logo = dark_theme_logo,
-                vector_index_name = str(uuid.UUID(client_id))
+                vector_index_name = str(uuid.UUID(client_id)),
+                datasources = [ds.model_dump() if isinstance(ds, BaseModel) else ds for ds in datasources],
+                file_data = [
+                    {
+                        **fd.model_dump(),
+                        "uploadDate": fd.uploadDate.isoformat()
+                    } if isinstance(fd, BaseModel) else {
+                        **fd,
+                        "uploadDate": fd["uploadDate"].isoformat() if isinstance(fd.get("uploadDate"), datetime) else fd["uploadDate"]
+                    }
+                    for fd in file_data
+                ]
             )
             
-            client = client.model_dump()
+            print('client : ', client)
+            
+            client = client.model_dump(mode="json")
+
             self.user_client_table.put_item(Item=client)
             
             # Create user records

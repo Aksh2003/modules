@@ -1,20 +1,8 @@
-from pydantic import BaseModel, Field, AliasChoices
-from typing import Literal, Optional
+from datetime import datetime
+from pydantic import BaseModel, Field, AliasChoices, field_validator
+from typing import Literal, Optional, Union
 
-class ClientItem(BaseModel):
-    PK:str
-    SK:str
-    client_id:str
-    client_name:str
-    theme:str
-    primary_light_color:str
-    primary_dark_color : str
-    embedding_llm_provider : str
-    vectordb_type :str
-    chat_llm_provider :str
-    light_theme_logo : str
-    dark_theme_logo :str
-    vector_index_name : str
+
 
 class UserItem(BaseModel):
     PK:str
@@ -29,6 +17,77 @@ class Users(BaseModel):
     username: str
     email: str
     password:str
+
+# Datasource Config
+class ConfluenceConfig(BaseModel):
+    base_url: str
+    username: str
+    api_token: str
+    space_key: str
+
+class SharePointConfig(BaseModel):
+    client_id: str
+    tenant_id: str
+    client_secret: str
+    base_url: str
+    scope: str = "https://graph.microsoft.com/.default"
+
+class DBConfig(BaseModel):
+    dbtype: Literal["postgres"]
+    host: str
+    port: int
+    database: str
+    username: str
+    password: str
+    sslmode: str
+
+class AwsS3Config(BaseModel):
+    bucket_name: str
+    prefix: Optional[str] = Field(default=None)
+
+class AzureBlobConfig(BaseModel):
+    container_name: str
+    connection_string: Optional[str] = Field(default=None)
+    prefix: Optional[str] = Field(default=None)
+
+class PublicUrlConfig(BaseModel):
+    url: str
+
+class DataSource(BaseModel):
+    type: Literal["confluence", "sharepoint", "db", "aws-s3", "azure-blob", "publicurl"]
+    config: Union[ConfluenceConfig, SharePointConfig, DBConfig, AwsS3Config, AzureBlobConfig, PublicUrlConfig]
+
+class FileData(BaseModel):
+    id: str;
+    name: str;
+    size: int;
+    type: str;
+    uploadDate: datetime;
+    
+    @field_validator("uploadDate", mode="before")
+    @classmethod
+    def parse_upload_date(cls, v):
+        if isinstance(v, str):
+            return datetime.fromisoformat(v.replace("Z", "+00:00"))
+        return v
+
+    
+class ClientItem(BaseModel):
+    PK:str
+    SK:str
+    client_id:str
+    client_name:str
+    theme:str
+    primary_light_color:str
+    primary_dark_color : str
+    embedding_llm_provider : str
+    vectordb_type :str
+    chat_llm_provider :str
+    light_theme_logo : str
+    dark_theme_logo :str
+    vector_index_name : str
+    datasources : Optional[list[DataSource]] = Field(default=None)
+    file_data: Optional[list[FileData]] = Field(None)
 
 class Colors(BaseModel):
     primary_light: str
