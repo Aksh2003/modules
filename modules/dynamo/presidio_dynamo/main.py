@@ -6,8 +6,7 @@ from typing import List
 
 from pydantic import BaseModel
 
-from data_ingestion.model import FileData
-from .model import ClientItem, DataSource, PromptDocumentItem, ConversationDocumentItem, Users, ChatDocumentItem, UserItem, Appearance
+from .model import ClientItem, DataSource, PromptDocumentItem, ConversationDocumentItem, Users, ChatDocumentItem, UserItem, Appearance, FileData
 from .helper import convert_floats_to_decimal, get_current_datetime_utc, get_timestring, hash_password, transform_model_data
 
 class DynamoDBService:
