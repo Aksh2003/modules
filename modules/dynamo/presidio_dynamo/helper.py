@@ -1,9 +1,18 @@
 from decimal import Decimal
 from datetime import datetime, timezone
-from passlib.hash import bcrypt
+import bcrypt as bcrypt_lib
 
-def hash_password(password):
-    return bcrypt.hash(password)
+def hash_password(password: str) -> str:
+    """Hash a password using bcrypt with proper length handling."""
+    # Truncate password to 72 bytes (bcrypt limitation)
+    password_bytes = password.encode('utf-8')[:72]
+    
+    # Generate salt and hash
+    salt = bcrypt_lib.gensalt()
+    hashed = bcrypt_lib.hashpw(password_bytes, salt)
+    
+    return hashed.decode('utf-8')
+
 
 def get_timestring(datetime_obj: datetime, exclude_timezone: bool = False) -> str:
     if exclude_timezone:
